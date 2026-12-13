@@ -126,6 +126,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .palette-end small{color:#455970;font-size:12px;line-height:1.5}.palette-end button{white-space:nowrap}.palette-end .pill,.palette-custom .pill,.palette-head .pill{padding:8px 10px}
 #colorError{font-size:12px;color:#a12d24;margin-bottom:0}
 @media(max-width:490px){#colorDialog{inset:auto 10px max(10px,env(safe-area-inset-bottom)) 10px;width:auto}}
+
+/* Disable double-tap page zoom, while keeping native pinch accessibility where enabled. */
+:where(html,body,body *){touch-action:manipulation}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.173.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.173.0/examples/jsm/","three-bvh-csg":"https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.17/build/index.module.js","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"}}</script>
 </head>
@@ -210,7 +213,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="import-note">iPhone／Android：點「匯入模型」→「選擇檔案」→「瀏覽」，可選 STL。若檔案灰色，先複製到裝置內的「下載項目」。</div><div class="side-caption" style="margin-top:27px">我的模型 <span id="modelCount" style="font-weight:500">(0)</span></div>
     <div id="layerList" class="layers"><div class="layer-empty">尚未加入模型</div></div>
     <div class="side-box"><div class="soft-tag"><svg class="i small"><use href="#ic-check"/></svg> 免費 · 本機優先</div><p>模型自動儲存在此裝置瀏覽器。換手機或平板時，請先匯出 GLB 備份，再到另一台裝置匯入。GLB 會附帶機型資訊；也可另外下載 JSON 設定備忘。</p><button id="backupBtn" class="pill sm light" style="width:100%"><svg class="i small"><use href="#ic-download"/></svg> 備份設計專案</button></div>
-    <div class="side-footer">3D Studio · v0.6.3<br>支援多品牌列印平台與模型匯出<br>開源 Three.js · 無會員與雲端上傳</div>
+    <div class="side-footer">3D Studio · v0.6.4<br>支援多品牌列印平台與模型匯出<br>開源 Three.js · 無會員與雲端上傳</div>
   </nav>
   <main class="workspace" id="workspace">
     <div id="stage" aria-label="可操作的三維建模畫布"><svg id="selectionFrame" aria-hidden="true"><path id="selectionHalo"/><path id="selectionInk"/></svg></div>
@@ -1543,7 +1546,7 @@ $('modelName').addEventListener('change',e=>{if(!activeModel())return;pushUndo()
 for(const id of ['sizeX','sizeY','sizeZ','posX','posY','posZ','rotX','rotY','rotZ'])$(id).addEventListener('change',e=>applyInspector(id,e.target.value));
 setupPalette();
 $('moreBtn').onclick=e=>{e.stopPropagation();$('moreMenu').classList.toggle('hidden')};
-document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'fit-joint':openFitJoint();break;case'print-audit':openPrintAudit();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.6.3\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 長條插榫、SVG 凹刻／浮雕與列印前檢查\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
+document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'fit-joint':openFitJoint();break;case'print-audit':openPrintAudit();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.6.4\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 長條插榫、SVG 凹刻／浮雕與列印前檢查\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
 document.addEventListener('click',e=>{if(!e.target.closest('#moreBtn')&&!e.target.closest('#moreMenu'))hideMenu()});
 document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-side]').forEach(x=>x.classList.toggle('selected',x===b));const a=b.dataset.side;if(a==='sketch')$('sketchBtn').click();else if(a==='text')openText();else if(a==='import')$('fileInput').click();else if(a==='printer')openPrinter();else if(a==='advanced')showAdvanced();else if(a==='arrange')showArrange();else if(a==='measure')startMeasurement();else mobileClose()});
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$('frameBtn').onclick=frame;$('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
@@ -1636,7 +1639,17 @@ function restartOne(g){
  g.anchor=planarTouch(pt.x,pt.y,g.planeZ);
  g.anchorPx={x:pt.x,y:pt.y};g.position=g.model.position.clone();
 }
+const twistAxis=new THREE.Vector3(0,0,1);
+function angleTouch(g){
+ const [a,b]=[...g.touches.values()];
+ return Math.atan2(b.y-a.y,b.x-a.x);
+}
 function restartPinch(g){
+ g.twistPrev=angleTouch(g);g.twistTotal=0;g.pinchMode=null;
+ g.startQuat=g.model.quaternion.clone();
+ g.startPosition=g.model.position.clone();
+ g.twistPivot=bbox(g.model).getCenter(new THREE.Vector3());
+ g.twistSign=camera.position.z>=orbit.target.z?-1:1;
  g.pinchDistance=spanTouch(g);g.scale=g.model.scale.clone();g.scaleZ=g.model.position.z;
  const z=preciseBottom(g.model);
  g.floor=Number.isFinite(z)?z:g.scaleZ;g.pinchSize=Math.max(...dims(g.model).toArray());
@@ -1649,7 +1662,7 @@ function beginTouchChange(g){
 }
 function setCanvasMode(){
  $('touchHelp').textContent=measurementActive?'點兩下模型表面量測':
-  activeTool==='orbit'?'單指拖模型／空白轉視角・雙指縮放選取物件／未選取時縮放視角':'軸向工具・雙指縮放選取物件／未選取時縮放視角';
+  activeTool==='orbit'?'單指拖模型・雙指捏合縮放／扭轉旋轉・未選取時縮放視角':'軸向工具・雙指捏合縮放／扭轉旋轉・未選取時縮放視角';
 }
 function beginPinch(g,model){
  g.pinched=true;
@@ -1702,21 +1715,10 @@ stage.addEventListener('pointermove',e=>{
  if(!g.touches.has(e.pointerId))return;
  g.touches.set(e.pointerId,pt);
  if(g.pinched){
-  if(g.touches.size!==2)return;
-  const span=spanTouch(g);
-  if(g.pinchDistance<10){if(span>=10)beginPinch(g,g.model);return;}
-  if(Math.abs(span-g.pinchDistance)<3&&!g.edited)return;
-  if(!g.model){
-   const d=g.cameraOffset.length();
-   const next=THREE.MathUtils.clamp(d*g.pinchDistance/Math.max(span,1),orbit.minDistance,orbit.maxDistance);
-   camera.position.copy(orbit.target).addScaledVector(g.cameraOffset,next/d);
-   requestDraw();return;
-  }
-  if(g.model!==activeModel())return;
-  const wasEdited=g.edited;beginTouchChange(g);
-  if(!wasEdited){const raised=g.model.position.z-g.scaleZ;g.floor+=raised;g.scaleZ+=raised;}
-  const f=THREE.MathUtils.clamp(span/g.pinchDistance,Math.min(1,g.pinchMin),Math.max(1,g.pinchMax));
-  g.model.scale.copy(g.scale).multiplyScalar(f);g.model.position.z=g.floor+(g.scaleZ-g.floor)*f;keepAbovePlate(g.model);
+  if(g.touches.size!==2||g.pinchFrame)return;
+  // A device can deliver one move event per finger; classify after both are sampled.
+  g.pinchFrame=requestAnimationFrame(()=>{g.pinchFrame=0;applyTwoFinger(g);});
+  return;
  }else{
   if(!g.anchor||Math.hypot(pt.x-g.anchorPx.x,pt.y-g.anchorPx.y)<5&&!g.edited)return;
   const next=planarTouch(pt.x,pt.y,g.planeZ);if(!next)return;
@@ -1727,6 +1729,46 @@ stage.addEventListener('pointermove',e=>{
  }
  refreshInspector(false);updateSceneInfo();
 },{capture:true,passive:false});
+function applyTwoFinger(g){
+ if(g!==directTouch||g.touches.size!==2)return;
+ const span=spanTouch(g);
+ if(g.pinchDistance<10){if(span>=10)beginPinch(g,g.model);return;}
+ if(!g.model){
+  if(Math.abs(span-g.pinchDistance)<3&&!g.cameraMoved)return;
+  g.cameraMoved=true;
+  const d=g.cameraOffset.length();
+  const next=THREE.MathUtils.clamp(d*g.pinchDistance/Math.max(span,1),orbit.minDistance,orbit.maxDistance);
+  camera.position.copy(orbit.target).addScaledVector(g.cameraOffset,next/d);
+  requestDraw();return;
+ }
+ if(g.model!==activeModel())return;
+ if(span>=10){
+  const angle=angleTouch(g),delta=angle-g.twistPrev;
+  g.twistTotal+=Math.atan2(Math.sin(delta),Math.cos(delta));
+  g.twistPrev=angle;
+ }
+ if(!g.pinchMode){
+  const zoom=Math.abs(span-g.pinchDistance),turn=Math.abs(g.twistTotal)*g.pinchDistance*.5;
+  if(zoom<5&&turn<5)return;
+  g.pinchMode=turn>zoom?'rotate':'scale';
+ }
+ const oldZ=g.model.position.z,wasEdited=g.edited;
+ beginTouchChange(g);
+ if(!wasEdited){
+  const raised=g.model.position.z-oldZ;
+  g.floor+=raised;g.scaleZ+=raised;g.startPosition.z+=raised;g.twistPivot.z+=raised;
+ }
+ if(g.pinchMode==='rotate'){
+  const q=new THREE.Quaternion().setFromAxisAngle(twistAxis,g.twistTotal*g.twistSign);
+  g.model.quaternion.copy(g.startQuat).premultiply(q);
+  g.model.position.copy(g.startPosition).sub(g.twistPivot).applyQuaternion(q).add(g.twistPivot);
+ }else{
+  const f=THREE.MathUtils.clamp(span/g.pinchDistance,Math.min(1,g.pinchMin),Math.max(1,g.pinchMax));
+  g.model.scale.copy(g.scale).multiplyScalar(f);
+  g.model.position.z=g.floor+(g.scaleZ-g.floor)*f;
+ }
+ keepAbovePlate(g.model);refreshInspector(false);updateSceneInfo();
+}
 function endDirectTouch(e){
  if(e.pointerType!=='touch')return;
  touchHeld.delete(e.pointerId);
@@ -1734,6 +1776,9 @@ function endDirectTouch(e){
  if(g){
   // A background first finger was also captured by OrbitControls; let it release.
   if(g.forwarded!==e.pointerId)blockTouch(e);
+  if(g.pinchFrame&&g.touches.has(e.pointerId)){
+   cancelAnimationFrame(g.pinchFrame);g.pinchFrame=0;applyTwoFinger(g);
+  }
   if(g.touches.delete(e.pointerId)&&!g.pinched&&!g.edited&&e.type==='pointerup')select(g.model);
   if(!touchHeld.size){
    directTouch=null;if(g.edited&&root.children.includes(g.model)){keepAbovePlate(g.model);changed();}
