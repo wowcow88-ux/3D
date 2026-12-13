@@ -99,6 +99,16 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 @media(max-width:850px){.import-note{margin:10px 12px}}
 
 #moreMenu{max-height:calc(100dvh - 78px);overflow-y:auto;overscroll-behavior:contain}
+
+#selectionFrame{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;visibility:hidden;overflow:hidden}
+#selectionFrame path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#selectionHalo{stroke:white;stroke-width:5;opacity:.96}
+#selectionInk{stroke:#0759d3;stroke-width:2.6}
+#selectedBadge{color:#063e9c;background:#eaf2ff;border:1px solid #89b2fc;font-weight:760;width:fit-content;max-width:min(330px,72vw);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#selectedBadge[hidden]{display:none}
+#stage canvas{touch-action:none}
+#touchHelp{display:none;position:absolute;z-index:3;left:50%;bottom:79px;transform:translateX(-50%);width:max-content;max-width:93%;padding:4px 8px;border-radius:8px;background:#fffef5e8;color:#254168;font-size:11px;pointer-events:none;text-align:center}
+@media(pointer:coarse){#touchHelp{display:block} .stage-badges{bottom:109px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.173.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.173.0/examples/jsm/","three-bvh-csg":"https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.17/build/index.module.js","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"}}</script>
 </head>
@@ -183,10 +193,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="import-note">iPhone／Android：點「匯入模型」→「選擇檔案」→「瀏覽」，可選 STL。若檔案灰色，先複製到裝置內的「下載項目」。</div><div class="side-caption" style="margin-top:27px">我的模型 <span id="modelCount" style="font-weight:500">(0)</span></div>
     <div id="layerList" class="layers"><div class="layer-empty">尚未加入模型</div></div>
     <div class="side-box"><div class="soft-tag"><svg class="i small"><use href="#ic-check"/></svg> 免費 · 本機優先</div><p>模型自動儲存在此裝置瀏覽器。換手機或平板時，請先匯出 GLB 備份，再到另一台裝置匯入。GLB 會附帶機型資訊；也可另外下載 JSON 設定備忘。</p><button id="backupBtn" class="pill sm light" style="width:100%"><svg class="i small"><use href="#ic-download"/></svg> 備份設計專案</button></div>
-    <div class="side-footer">3D Studio · v0.6.0<br>支援多品牌列印平台與模型匯出<br>開源 Three.js · 無會員與雲端上傳</div>
+    <div class="side-footer">3D Studio · v0.6.1<br>支援多品牌列印平台與模型匯出<br>開源 Three.js · 無會員與雲端上傳</div>
   </nav>
   <main class="workspace" id="workspace">
-    <div id="stage" aria-label="可操作的三維建模畫布"></div>
+    <div id="stage" aria-label="可操作的三維建模畫布"><svg id="selectionFrame" aria-hidden="true"><path id="selectionHalo"/><path id="selectionInk"/></svg></div>
     <div class="stage-head"><div><h1>創作空間</h1><p>點選模型、自由旋轉，讓想法立體成形。</p><button id="printerBtn" class="printer-shortcut" title="選擇 3D 印表機"><svg class="i small"><use href="#ic-sliders"/></svg><span id="printerBtnText">Creator 5 Pro</span><svg class="i small"><use href="#ic-chevron"/></svg></button></div><span class="version-pill">BETA 05</span></div>
     <div class="view-actions"><button data-view="iso">3D</button><button data-view="top">頂視</button><button class="small-screen-hide" data-view="front">正視</button><button class="small-screen-hide" data-view="right">側視</button><button id="gridBtn" title="顯示／隱藏網格"><svg class="i small"><use href="#ic-grid"/></svg></button></div>
     <div id="emptyStage" class="empty-stage"><div class="empty-icon">◇</div><h3>從一個立體形狀開始</h3><p>新增模型、匯入 STL，或用觸控筆畫一個輪廓。</p></div>
@@ -196,8 +206,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <div class="measure-detail" id="measureDetail">請點擊模型表面兩個位置；距離以 mm 顯示，僅為幾何測量，不是尺寸公差檢測。</div>
       <button id="measureAgain" class="pill sm light hidden" type="button">重新測量</button>
     </div>
-    <div class="stage-badges"><div class="mini-badge"><strong id="bedStatus">列印平台</strong> · <span id="bedSize">256 × 256 × 256 mm</span></div><div id="sceneInfo" class="mini-badge">等待模型載入…</div></div>
-    <div class="tool-dock" aria-label="編輯工具列"><button class="tool active" data-tool="orbit" title="自由旋轉視角"><svg class="i"><use href="#ic-orbit"/></svg></button><button class="tool" data-tool="translate" title="移動模型"><svg class="i"><use href="#ic-move"/></svg></button><button class="tool" data-tool="rotate" title="旋轉模型"><svg class="i"><use href="#ic-rotate"/></svg></button><button class="tool" data-tool="scale" title="縮放模型"><svg class="i"><use href="#ic-scale"/></svg></button><button class="tool" id="measureBtn" title="量測兩點表面距離" aria-label="量測兩點表面距離" aria-pressed="false"><svg class="i"><use href="#ic-ruler"/></svg></button><span class="tool-divider"></span><button class="tool" id="frameBtn" title="聚焦模型"><svg class="i"><use href="#ic-home"/></svg></button><button class="tool" id="undoBtn" title="復原"><svg class="i"><use href="#ic-undo"/></svg></button><button class="tool" id="redoBtn" title="重做"><svg class="i"><use href="#ic-redo"/></svg></button></div>
+    <div class="stage-badges"><div id="selectedBadge" class="mini-badge" role="status" aria-live="polite" hidden></div><div class="mini-badge"><strong id="bedStatus">列印平台</strong> · <span id="bedSize">256 × 256 × 256 mm</span></div><div id="sceneInfo" class="mini-badge">等待模型載入…</div></div>
+    <div id="touchHelp" aria-hidden="true"></div><div class="tool-dock" aria-label="編輯工具列"><button class="tool active" data-tool="orbit" title="自由旋轉視角"><svg class="i"><use href="#ic-orbit"/></svg></button><button class="tool" data-tool="translate" title="移動模型"><svg class="i"><use href="#ic-move"/></svg></button><button class="tool" data-tool="rotate" title="旋轉模型"><svg class="i"><use href="#ic-rotate"/></svg></button><button class="tool" data-tool="scale" title="縮放模型"><svg class="i"><use href="#ic-scale"/></svg></button><button class="tool" id="measureBtn" title="量測兩點表面距離" aria-label="量測兩點表面距離" aria-pressed="false"><svg class="i"><use href="#ic-ruler"/></svg></button><span class="tool-divider"></span><button class="tool" id="frameBtn" title="聚焦模型"><svg class="i"><use href="#ic-home"/></svg></button><button class="tool" id="undoBtn" title="復原"><svg class="i"><use href="#ic-undo"/></svg></button><button class="tool" id="redoBtn" title="重做"><svg class="i"><use href="#ic-redo"/></svg></button></div>
     <div id="mobileScrim" class="mobile-scrim"></div>
     <div class="floating-mobile"><button id="mobileSketch" class="icon-btn" title="畫圖"><svg class="i"><use href="#ic-pen"/></svg></button><button id="inspectorBtn" class="icon-btn" title="模型設定"><svg class="i"><use href="#ic-sliders"/></svg></button></div>
     <div id="busy" class="busy hidden"><div class="spinner"></div><span id="busyText">正在準備工作室…</span></div>
@@ -410,7 +420,7 @@ const transform = new TransformControls(camera,renderer.domElement);transform.se
 transform.addEventListener('dragging-changed',e=>{orbit.enabled=!e.value;});
 transform.addEventListener('mouseDown',()=>pushUndo());
 transform.addEventListener('mouseUp',()=>changed());
-transform.addEventListener('objectChange',()=>{refreshInspector(false);updateSceneInfo();});
+transform.addEventListener('objectChange',()=>{keepAbovePlate(transform.object);refreshInspector(false);updateSceneInfo();});
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
 const measurementGraphics=new THREE.Group();measurementGraphics.name='臨時距離量測標示 · 不匯出';scene.add(measurementGraphics);
 let measurementActive=false,measurementPoints=[];
@@ -420,7 +430,7 @@ const resizeObserver=new ResizeObserver(()=>resize());resizeObserver.observe(sta
 let selected=null,activeTool='orbit',undoStack=[],redoStack=[],autosaveTimer=null,isSaving=false,saveAgain=false,toastTimer=null,dbPromise=null,initializing=true;
 let downAt=null;
 let pendingFrame=0;
-function requestDraw(){if(!pendingFrame&&!document.hidden)pendingFrame=requestAnimationFrame(()=>{pendingFrame=0;orbit.update();renderer.render(scene,camera);});}
+function requestDraw(){if(!pendingFrame&&!document.hidden)pendingFrame=requestAnimationFrame(()=>{pendingFrame=0;orbit.update();renderer.render(scene,camera);renderSelectionFrame();});}
 function resize(){let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);requestDraw();}
 orbit.addEventListener('change',requestDraw);
 transform.addEventListener('change',requestDraw);
@@ -532,7 +542,7 @@ function centerSelected(){const m=activeModel();if(!m)return notify('請先選�
 function fitSelected(){const m=activeModel();if(!m)return notify('請先選取模型');const size=dims(m);if(Math.min(size.x,size.y,size.z)<1e-5)return notify('此模型尺寸有異常，無法適配');
  const factor=Math.min(1,(printer.x-8)/size.x,(printer.y-8)/size.y,(printer.z-5)/size.z);
  if(factor<=0)return notify('平台尺寸無效');pushUndo();m.scale.multiplyScalar(factor);const b=bbox(m),c=b.getCenter(new THREE.Vector3());m.position.x-=c.x;m.position.y-=c.y;m.position.z-=b.min.z;changed();notify(factor<1?'已等比例縮小至列印空間內':'已置中；模型原本就能放進平台')}
-function resetSelectedRotation(){const m=activeModel();if(!m)return notify('請先選取模型');pushUndo();m.rotation.set(0,0,0);changed();notify('已將模型旋轉角度歸零')}
+function resetSelectedRotation(){const m=activeModel();if(!m)return notify('請先選取模型');pushUndo();m.rotation.set(0,0,0);keepAbovePlate(m);changed();notify('已將模型旋轉角度歸零')}
 function showArrange(){mobileClose();hideMenu();$('arrangeReport').textContent=`目前 ${root.children.filter(m=>m.visible).length} 個可見模型，平台 ${printer.x} × ${printer.y} mm。`;$('arrangeModal').classList.remove('hidden')}
 function alignSelected(edge){
  const m=activeModel();if(!m)return notify('請先點選要對齊的模型');
@@ -570,12 +580,12 @@ function arrangeAllVisible(){
 }
 
 
-function updateSceneInfo(){requestDraw();const m=activeModel();const stat=m?`${short(dims(m).x)} × ${short(dims(m).y)} × ${short(dims(m).z)} mm`:`${root.children.length} 個模型 · ${triangles().toLocaleString()} 面`; $('sceneInfo').textContent=stat; const check=boundsStatus();$('bedStatus').textContent=check.beyond?'⚠ 超出列印範圍':printerTitle();$('bedStatus').style.color=check.beyond?'#d96d55':'';if(!$('printerModal').classList.contains('hidden')){const box=$('printerCheck');box.textContent=(check.ok?'✓ ':'⚠ ')+check.text;box.classList.toggle('model-warning',!check.ok);}}
+function updateSceneInfo(){syncSelectionFrame();requestDraw();const m=activeModel();const stat=m?`${short(dims(m).x)} × ${short(dims(m).y)} × ${short(dims(m).z)} mm`:`${root.children.length} 個模型 · ${triangles().toLocaleString()} 面`; $('sceneInfo').textContent=stat; const check=boundsStatus();$('bedStatus').textContent=check.beyond?'⚠ 超出列印範圍':printerTitle();$('bedStatus').style.color=check.beyond?'#d96d55':'';if(!$('printerModal').classList.contains('hidden')){const box=$('printerCheck');box.textContent=(check.ok?'✓ ':'⚠ ')+check.text;box.classList.toggle('model-warning',!check.ok);}}
 function refreshLayers(){const el=$('layerList');$('modelCount').textContent=`(${root.children.length})`;el.replaceChildren();if(!root.children.length){el.innerHTML='<div class="layer-empty">還沒有模型，點選右上角「新增模型」開始吧。</div>';return;}for(const m of root.children){const row=document.createElement('div');row.className='layer'+(selected===m?' active':'');row.innerHTML=`<span class="layer-icon">${svgIcon('cube')}</span><span class="layer-text"></span><button class="layer-eye" title="切換顯示">${svgIcon(m.visible?'eye':'hide')}</button>`;row.querySelector('.layer-text').textContent=m.name||'未命名模型';row.addEventListener('click',()=>{select(m);mobileClose()});row.querySelector('button').addEventListener('click',e=>{e.stopPropagation();pushUndo();m.visible=!m.visible;changed()});el.appendChild(row);}}
 function select(obj){if(obj!==selected)clearAuditMarks();selected=obj;transform.detach();if(obj){if(activeTool!=='orbit'){transform.attach(obj);transform.setMode(activeTool);} }refreshLayers();refreshInspector(true);updateSceneInfo();}
 function refreshInspector(force){const m=activeModel();$('noSelect').classList.toggle('hidden',!!m);$('inspectorContent').classList.toggle('hidden',!m);if(!m)return;const sz=dims(m);const map={sizeX:sz.x,sizeY:sz.y,sizeZ:sz.z,posX:m.position.x,posY:m.position.y,posZ:m.position.z,rotX:THREE.MathUtils.radToDeg(m.rotation.x),rotY:THREE.MathUtils.radToDeg(m.rotation.y),rotZ:THREE.MathUtils.radToDeg(m.rotation.z)};for(const [id,v] of Object.entries(map)){const e=$(id);if(document.activeElement!==e||force)e.value=nice(v)}if(document.activeElement!==$('modelName')||force)$('modelName').value=m.name||'未命名模型';$('modelKind').textContent=`${allMeshes(m).length} 個網格 · 目前已選取`;
 const mesh=allMeshes(m)[0];const hex=mesh?.material?.color ? '#'+mesh.material.color.getHexString():null;document.querySelectorAll('.color-chip').forEach(e=>e.classList.toggle('active',e.dataset.color===hex));}
-function setTool(t){if(measurementActive)stopMeasurement();activeTool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));transform.detach();if(t!=='orbit'&&selected){transform.attach(selected);transform.setMode(t)}notify(({orbit:'自由旋轉視角',translate:'拖曳移動模型',rotate:'拖曳旋轉模型',scale:'拖曳縮放模型'})[t]||t)}
+function setTool(t){if(measurementActive)stopMeasurement();activeTool=t;setCanvasMode();document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));transform.detach();if(t!=='orbit'&&selected){transform.attach(selected);transform.setMode(t)}notify(({orbit:'自由旋轉視角',translate:'拖曳移動模型',rotate:'拖曳旋轉模型',scale:'拖曳縮放模型'})[t]||t)}
 function assignMaterial(mesh,col){const old=mesh.material;const base=Array.isArray(old)?old[0]:old;let mat=base?.isMeshStandardMaterial?base.clone():new THREE.MeshStandardMaterial({roughness:.42,metalness:.03});mat.color.set(col);mat.map=null;mesh.material=mat;mesh.castShadow=true;mesh.receiveShadow=true;}
 function setColor(col){const m=activeModel();if(!m)return;pushUndo();allMeshes(m).forEach(mesh=>assignMaterial(mesh,col));$('customColor').value=col;changed();}
 function makeBasic(type){const m=new THREE.Group();m.userData.kind=type;idOf(m);let geo,mesh;switch(type){case'rounded':{let w=88,d=64,r=10,h=22,b=1.5;const s=new THREE.Shape();s.moveTo(-w/2+r,-d/2);s.lineTo(w/2-r,-d/2);s.quadraticCurveTo(w/2,-d/2,w/2,-d/2+r);s.lineTo(w/2,d/2-r);s.quadraticCurveTo(w/2,d/2,w/2-r,d/2);s.lineTo(-w/2+r,d/2);s.quadraticCurveTo(-w/2,d/2,-w/2,d/2-r);s.lineTo(-w/2,-d/2+r);s.quadraticCurveTo(-w/2,-d/2,-w/2+r,-d/2);geo=new THREE.ExtrudeGeometry(s,{depth:h-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:3,curveSegments:10});geo.translate(0,0,b);m.name='圓角底座';break}
@@ -589,7 +599,7 @@ function addShape(type){const m=makeBasic(type);if(!m)return;pushUndo();root.add
 function placeOnPlate(){const m=activeModel();if(!m)return;pushUndo();const b=bbox(m);m.position.z-=b.min.z;changed();notify('模型已放至平台')}
 function removeSelected(){const m=activeModel();if(!m)return;pushUndo();root.remove(m);select(null);changed();notify('已移除模型')}
 function duplicateSelected(){const m=activeModel();if(!m)return;pushUndo();const copy=m.clone(true);copy.name=(m.name||'模型')+' 副本';copy.userData={...m.userData,editorId:'m'+Math.random().toString(36).slice(2,10)};copy.position.x+=15;root.add(copy);select(copy);changed();notify('已複製模型')}
-function applyInspector(id,value){const m=activeModel();if(!m)return;const n=Number(value);if(!Number.isFinite(n))return;if(id.startsWith('size')){if(n<=.01||n>9999)return notify('尺寸需介於 0.01～9999 mm');const axis={sizeX:'x',sizeY:'y',sizeZ:'z'}[id];const cur=dims(m)[axis];if(cur<.000001)return notify('此模型在該方向沒有可縮放的厚度');pushUndo();m.scale[axis]*=n/cur;}else if(id.startsWith('pos')){pushUndo();m.position[id.slice(-1).toLowerCase()]=n;}else if(id.startsWith('rot')){pushUndo();m.rotation[id.slice(-1).toLowerCase()]=THREE.MathUtils.degToRad(n);}else{return;}changed();}
+function applyInspector(id,value){const m=activeModel();if(!m)return;const n=Number(value);if(!Number.isFinite(n))return;if(id.startsWith('size')){if(n<=.01||n>9999)return notify('尺寸需介於 0.01～9999 mm');const axis={sizeX:'x',sizeY:'y',sizeZ:'z'}[id];const cur=dims(m)[axis];if(cur<.000001)return notify('此模型在該方向沒有可縮放的厚度');pushUndo();m.scale[axis]*=n/cur;}else if(id.startsWith('pos')){pushUndo();m.position[id.slice(-1).toLowerCase()]=n;}else if(id.startsWith('rot')){pushUndo();m.rotation[id.slice(-1).toLowerCase()]=THREE.MathUtils.degToRad(n);}else{return;}const lifted=keepAbovePlate(m);changed();if(lifted){refreshInspector(true);notify('最低點已停在列印平台（Z=0）');}}
 function findStudioProject(scene){
  const isProject=o=>o.userData?.studioProject===true||[o.userData?.name,o.name].some(n=>typeof n==='string'&&n.replace(/[ _]+/g,' ')==='3D Studio 工作專案');
  return isProject(scene)?scene:scene.children.find(isProject);
@@ -715,10 +725,10 @@ function clearMeasurement(){requestDraw();
  $('measureDetail').textContent='請點擊模型表面兩個位置；距離以 mm 顯示，僅為幾何測量，不是尺寸公差檢測。';
  $('measureAgain').classList.add('hidden');
 }
-function stopMeasurement(){measurementActive=false;clearMeasurement();$('measureHud').classList.add('hidden');$('measureBtn').classList.remove('active');$('measureBtn').setAttribute('aria-pressed','false');}
+function stopMeasurement(){measurementActive=false;setCanvasMode();clearMeasurement();$('measureHud').classList.add('hidden');$('measureBtn').classList.remove('active');$('measureBtn').setAttribute('aria-pressed','false');}
 function startMeasurement(){
  if(measurementActive){stopMeasurement();return;}
- setTool('orbit');clearMeasurement();measurementActive=true;
+ setTool('orbit');clearMeasurement();measurementActive=true;setCanvasMode();
  $('measureHud').classList.remove('hidden');$('measureBtn').classList.add('active');$('measureBtn').setAttribute('aria-pressed','true');mobileClose();hideMenu();
  notify('量測模式：請依序點選模型表面的兩個位置');
 }
@@ -1439,24 +1449,188 @@ $('modelName').addEventListener('change',e=>{if(!activeModel())return;pushUndo()
 for(const id of ['sizeX','sizeY','sizeZ','posX','posY','posZ','rotX','rotY','rotZ'])$(id).addEventListener('change',e=>applyInspector(id,e.target.value));
 $('colors').addEventListener('click',e=>{const btn=e.target.closest('[data-color]');if(btn)setColor(btn.dataset.color)});$('customColor').addEventListener('change',e=>setColor(e.target.value));
 $('moreBtn').onclick=e=>{e.stopPropagation();$('moreMenu').classList.toggle('hidden')};
-document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'fit-joint':openFitJoint();break;case'print-audit':openPrintAudit();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.6.0\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 長條插榫、SVG 凹刻／浮雕與列印前檢查\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
+document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'fit-joint':openFitJoint();break;case'print-audit':openPrintAudit();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.6.1\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 長條插榫、SVG 凹刻／浮雕與列印前檢查\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
 document.addEventListener('click',e=>{if(!e.target.closest('#moreBtn')&&!e.target.closest('#moreMenu'))hideMenu()});
 document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-side]').forEach(x=>x.classList.toggle('selected',x===b));const a=b.dataset.side;if(a==='sketch')$('sketchBtn').click();else if(a==='text')openText();else if(a==='import')$('fileInput').click();else if(a==='printer')openPrinter();else if(a==='advanced')showAdvanced();else if(a==='arrange')showArrange();else if(a==='measure')startMeasurement();else mobileClose()});
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$('frameBtn').onclick=frame;$('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));$('gridBtn').onclick=()=>{grid.visible=!grid.visible;requestDraw();notify(grid.visible?'已顯示平台網格':'已隱藏平台網格')};
 for(const modal of ['sketchModal','shapeModal','printerModal','advancedModal','arrangeModal','textModal','mirrorModal','fitJointModal','printAuditModal'])$(modal).addEventListener('click',e=>{if(e.target===$(modal))$(modal).classList.add('hidden')});
-stage.addEventListener('pointerdown',e=>{downAt={x:e.clientX,y:e.clientY,t:Date.now()}});
-stage.addEventListener('pointerup',e=>{
- if(!downAt)return;const start=downAt;downAt=null;
- if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>6||Date.now()-start.t>500)return;
- const rect=renderer.domElement.getBoundingClientRect();
- pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);
- raycaster.setFromCamera(pointer,camera);
- const hits=raycaster.intersectObjects(root.children,true).filter(h=>{let o=h.object;while(o&&o!==root){if(!o.visible)return false;o=o.parent}return true;});
- if(measurementActive){if(hits.length)addMeasurementPoint(hits[0].point);else notify('請點選模型表面，不是空白平台');return;}
- if(hits.length){let target=hits[0].object;while(target.parent&&target.parent!==root)target=target.parent;if(root.children.includes(target))select(target);}
- else if(!e.target.closest('.tool-dock'))select(null);
+// View-only selection overlay, excluded from model history, saves and exports.
+const selectionFrame=$('selectionFrame'),frameHalo=$('selectionHalo'),frameInk=$('selectionInk');
+let selectionWorld=null;
+const frameVertices=Array.from({length:8},()=>new THREE.Vector3());
+function syncSelectionFrame(){
+ const m=activeModel(),badge=$('selectedBadge');
+ selectionWorld=m?.visible?bbox(m):null;
+ if(selectionWorld?.isEmpty())selectionWorld=null;
+ badge.hidden=!m;
+ const title=m?'已選取：'+(m.name||'未命名模型')+(m.visible?'':'（已隱藏）'):'';
+ if(badge.textContent!==title)badge.textContent=title;
+}
+function renderSelectionFrame(){
+ const b=selectionWorld;
+ if(b){
+  const w=stage.clientWidth,h=stage.clientHeight,cameraCenter=orbit.target;
+  const pad=Math.max(.7,camera.position.distanceTo(cameraCenter)*.003);
+  for(let i=0;i<8;i++){
+   const v=frameVertices[i].set(i&1?b.max.x+pad:b.min.x-pad,i&2?b.max.y+pad:b.min.y-pad,i&4?b.max.z+pad:b.min.z-pad).project(camera);
+   v.set((v.x+1)*w/2,(1-v.y)*h/2,v.z);
+  }
+  const okay=frameVertices.every(v=>v.z>-1&&v.z<1&&Number.isFinite(v.x)&&Number.isFinite(v.y));
+  if(okay){
+   let d='';
+   for(let i=0;i<8;i++)for(const bit of [1,2,4]){
+    if(i&bit)continue;
+    const a=frameVertices[i],z=frameVertices[i|bit],dx=z.x-a.x,dy=z.y-a.y,len=Math.hypot(dx,dy);
+    if(len<1)continue;
+    const f=Math.min(.49,14/len),a1=a.x+f*dx,a2=a.y+f*dy,z1=z.x-f*dx,z2=z.y-f*dy;
+    d+='M'+a.x.toFixed(1)+','+a.y.toFixed(1)+'L'+a1.toFixed(1)+','+a2.toFixed(1)+'M'+z.x.toFixed(1)+','+z.y.toFixed(1)+'L'+z1.toFixed(1)+','+z2.toFixed(1);
+   }
+   frameHalo.setAttribute('d',d);frameInk.setAttribute('d',d);
+   selectionFrame.style.visibility='visible';return;
+  }
+ }
+ selectionFrame.style.visibility='hidden';
+}
+function preciseBottom(m){
+ m.updateWorldMatrix(true,true);
+ return new THREE.Box3().setFromObject(m,true).min.z;
+}
+function keepAbovePlate(m){
+ if(!m||!(bbox(m).min.z < -1e-7))return false;
+ const z=preciseBottom(m);
+ if(!Number.isFinite(z)||z>=-1e-7)return false;
+ // Top-level models are direct children of the untransformed scene root.
+ m.position.z-=z;return true;
+}
+function rayAt(x,y){
+ const r=renderer.domElement.getBoundingClientRect();
+ if(!r.width||!r.height)return false;
+ pointer.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);
+ camera.updateMatrixWorld();
+ raycaster.setFromCamera(pointer,camera);return true;
+}
+function hitModelAt(x,y){
+ if(!rayAt(x,y))return null;
+ for(const hit of raycaster.intersectObjects(root.children,true)){
+  let o=hit.object;
+  while(o&&o.parent!==root&&o.visible)o=o.parent;
+  if(o?.parent===root&&o.visible)return {model:o,point:hit.point};
+ }
+ return null;
+}
+const touchCanvas=renderer.domElement;
+const touchHeld=new Set();
+let directTouch=null, multiTouch=false;
+function normalTap(e){
+ const hit=hitModelAt(e.clientX,e.clientY);
+ if(measurementActive){if(hit)addMeasurementPoint(hit.point);else notify('請點選模型表面，不是空白平台');return;}
+ select(hit?.model||null);
+}
+function blockTouch(e){e.preventDefault();e.stopImmediatePropagation();}
+function locateTouch(e){return {x:e.clientX,y:e.clientY}}
+function planarTouch(x,y,z){
+ if(!rayAt(x,y)||Math.abs(raycaster.ray.direction.z)<.045)return null;
+ return raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,0,1),-z),new THREE.Vector3());
+}
+function spanTouch(g){
+ const [a,b]=[...g.touches.values()];return b?Math.hypot(a.x-b.x,a.y-b.y):0;
+}
+function restartOne(g){
+ const pt=g.touches.values().next().value;
+ g.anchor=planarTouch(pt.x,pt.y,g.planeZ);
+ g.anchorPx=pt;g.position=g.model.position.clone();
+}
+function restartPinch(g){
+ g.pinchDistance=spanTouch(g);g.scale=g.model.scale.clone();g.scaleZ=g.model.position.z;
+ const z=preciseBottom(g.model);
+ g.floor=Number.isFinite(z)?z:g.scaleZ;g.pinchSize=Math.max(...dims(g.model).toArray());
+ g.pinchMin=Math.max(...g.scale.toArray().map(v=>.001/Math.max(Math.abs(v),.000001)));
+ g.pinchMax=Math.min(80,3000/Math.max(g.pinchSize,.01));
+}
+function beginTouchChange(g){
+ if(g.edited)return;
+ pushUndo();g.edited=true;keepAbovePlate(g.model);clearAuditMarks();
+}
+function setCanvasMode(){
+ $('touchHelp').textContent=measurementActive?'點兩下模型表面量測':
+  activeTool==='orbit'?'拖模型移動・雙指縮放模型・拖空白轉視角':'目前為軸向工具・按小球圖示回到手勢操作';
+}
+stage.addEventListener('pointerdown',e=>{
+ if(e.target!==touchCanvas)return;
+ if(e.pointerType!=='touch')return;
+ if(touchHeld.has(e.pointerId))return;
+ touchHeld.add(e.pointerId);
+ if(touchHeld.size>1){multiTouch=true;downAt=null;}
+ if(directTouch){
+  blockTouch(e);
+  if(directTouch.touches.size<2){
+   touchCanvas.setPointerCapture(e.pointerId);
+   directTouch.touches.set(e.pointerId,locateTouch(e));
+   if(directTouch.touches.size===2)restartPinch(directTouch);
+  }
+  return;
+ }
+ if(touchHeld.size!==1||activeTool!=='orbit'||measurementActive)return;
+ const hit=hitModelAt(e.clientX,e.clientY);
+ if(!hit)return; // Empty canvas remains OrbitControls space.
+ blockTouch(e);downAt=null;
+ select(hit.model);
+ touchCanvas.setPointerCapture(e.pointerId);
+ directTouch={model:hit.model,touches:new Map([[e.pointerId,locateTouch(e)]]),planeZ:Math.max(0,hit.point.z),edited:false};
+ restartOne(directTouch);
+},{capture:true,passive:false});
+stage.addEventListener('pointermove',e=>{
+ const g=directTouch;if(e.pointerType!=='touch'||!g?.touches.has(e.pointerId))return;
+ blockTouch(e);
+ const pt=locateTouch(e);g.touches.set(e.pointerId,pt);
+ if(g.model!==activeModel())return;
+ if(g.touches.size===2){
+  const span=spanTouch(g);
+  if(g.pinchDistance<10){if(span>=10)restartPinch(g);return;}
+  if(Math.abs(span-g.pinchDistance)<3&&!g.edited)return;
+  const wasEdited=g.edited;beginTouchChange(g);
+  if(!wasEdited){const raised=g.model.position.z-g.scaleZ;g.floor+=raised;g.scaleZ+=raised;}
+  const f=THREE.MathUtils.clamp(span/g.pinchDistance,Math.min(1,g.pinchMin),Math.max(1,g.pinchMax));
+  g.model.scale.copy(g.scale).multiplyScalar(f);g.model.position.z=g.floor+(g.scaleZ-g.floor)*f;keepAbovePlate(g.model);
+ }else{
+  if(!g.anchor||Math.hypot(pt.x-g.anchorPx.x,pt.y-g.anchorPx.y)<5&&!g.edited)return;
+  const next=planarTouch(pt.x,pt.y,g.planeZ);if(!next)return;
+  beginTouchChange(g);
+  g.model.position.x=g.position.x+next.x-g.anchor.x;
+  g.model.position.y=g.position.y+next.y-g.anchor.y;
+ }
+ refreshInspector(false);updateSceneInfo();
+},{capture:true,passive:false});
+function endDirectTouch(e){
+ if(e.pointerType!=='touch')return;
+ touchHeld.delete(e.pointerId);
+ const g=directTouch,handled=g?.touches.has(e.pointerId);
+ if(handled){
+  blockTouch(e);g.touches.delete(e.pointerId);
+  if(g.touches.size)restartOne(g);
+  else{directTouch=null;if(g.edited&&root.children.includes(g.model)){keepAbovePlate(g.model);changed();}}
+ }
+ if(!touchHeld.size){
+  if(multiTouch)downAt=null;
+  multiTouch=false;
+ }
+}
+stage.addEventListener('pointerup',endDirectTouch,{capture:true,passive:false});
+stage.addEventListener('pointercancel',e=>{endDirectTouch(e);downAt=null},{capture:true,passive:false});
+touchCanvas.addEventListener('lostpointercapture',e=>{
+ if(e.pointerType==='touch'&&touchHeld.has(e.pointerId))endDirectTouch(e);
+},{passive:false});
+stage.addEventListener('pointerdown',e=>{
+ if(e.target!==touchCanvas||e.button!==0||multiTouch||transform.dragging)return;
+ downAt={id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now()};
 });
+stage.addEventListener('pointerup',e=>{
+ if(!downAt||downAt.id!==e.pointerId)return;const start=downAt;downAt=null;
+ if(e.target!==touchCanvas||Math.hypot(e.clientX-start.x,e.clientY-start.y)>6||Date.now()-start.t>500)return;
+ normalTap(e);
+});
+
 stage.addEventListener('dragover',e=>{e.preventDefault()});stage.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files?.length)importFiles([...e.dataTransfer.files])});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){mobileClose();hideMenu();$('sketchModal').classList.add('hidden');$('shapeModal').classList.add('hidden');$('printerModal').classList.add('hidden');$('advancedModal').classList.add('hidden');$('arrangeModal').classList.add('hidden');$('textModal').classList.add('hidden');$('mirrorModal').classList.add('hidden');$('fitJointModal').classList.add('hidden');$('printAuditModal').classList.add('hidden');clearAuditMarks();stopMeasurement();return}const typing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);if(typing)return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();removeSelected()}if(e.key.toLowerCase()==='g'&&!e.ctrlKey&&!e.metaKey)setTool('translate');if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey)setTool('rotate');if(e.key.toLowerCase()==='s'&&!e.ctrlKey&&!e.metaKey)setTool('scale');});
 if(window.innerWidth<=850){$('menuBtn').classList.remove('hidden');$('closeInspector').classList.remove('hidden')}
@@ -1464,6 +1638,7 @@ window.addEventListener('resize',()=>{$('menuBtn').classList.toggle('hidden',win
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&autosaveTimer)saveProject()});
 // Set up preset choices before restored local state is loaded.
 const printerSelect=$('printerProfile');for(const preset of PRINTER_PROFILES){const option=document.createElement('option');option.value=preset.id;option.textContent=preset.name;printerSelect.append(option)}
+setCanvasMode();
 profileSet(defaultPrinter());
 document.documentElement.dataset.studioStarted='1';
 initProject();
