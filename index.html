@@ -97,6 +97,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .import-note{margin:12px 11px;font-size:10px;line-height:1.7;color:#8a919d}
 .text-dialog{max-width:540px}
 @media(max-width:850px){.import-note{margin:10px 12px}}
+
+#moreMenu{max-height:calc(100dvh - 78px);overflow-y:auto;overscroll-behavior:contain}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.173.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.173.0/examples/jsm/","three-bvh-csg":"https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.17/build/index.module.js","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"}}</script>
 </head>
@@ -152,13 +154,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <button id="moreBtn" class="icon-btn" title="更多功能" aria-label="更多功能"><svg class="i"><use href="#ic-more"/></svg></button>
   </div>
   <div id="moreMenu" class="dropdown hidden" role="menu">
+    <button data-action="fit-joint"><svg class="i"><use href="#ic-cube"/></svg>長條插榫＋凹槽</button>
+<button data-action="print-audit"><svg class="i"><use href="#ic-cube"/></svg>列印前檢查</button>
     <button data-action="export-3mf"><svg class="i"><use href="#ic-download"/></svg>匯出分件模型 3MF</button>
     <button data-action="export-glb"><svg class="i"><use href="#ic-save"/></svg>備份完整專案 GLB</button>
     <button data-action="import"><svg class="i"><use href="#ic-upload"/></svg>從檔案 App 選擇模型</button>
     <button data-action="printer"><svg class="i"><use href="#ic-sliders"/></svg>選擇印表機與列印設定</button>
     <button data-action="arrange"><svg class="i"><use href="#ic-align"/></svg>對齊與自動排列模型</button>
     <button data-action="measure"><svg class="i"><use href="#ic-ruler"/></svg>量測表面兩點距離</button>
-    <button data-action="export-selected"><svg class="i"><use href="#ic-download"/></svg>僅匯出選取模型 STL</button><button data-action="text"><svg class="i"><use href="#ic-pen"/></svg>文字浮雕／凹刻</button><button data-action="mirror"><svg class="i"><use href="#ic-scale"/></svg>鏡像選取模型</button><button data-action="advanced"><svg class="i"><use href="#ic-cube"/></svg>進階編輯 · 合併／挖孔／切割</button><button data-action="settings-json"><svg class="i"><use href="#ic-download"/></svg>下載切片設定備忘 JSON</button><button data-action="screenshot"><svg class="i"><use href="#ic-camera"/></svg>下載預覽圖片</button>
+    <button data-action="export-selected"><svg class="i"><use href="#ic-download"/></svg>僅匯出選取模型 STL</button><button data-action="text"><svg class="i"><use href="#ic-pen"/></svg>文字／SVG 凹刻與浮雕</button><button data-action="mirror"><svg class="i"><use href="#ic-scale"/></svg>鏡像選取模型</button><button data-action="advanced"><svg class="i"><use href="#ic-cube"/></svg>進階編輯 · 合併／挖孔／切割</button><button data-action="settings-json"><svg class="i"><use href="#ic-download"/></svg>下載切片設定備忘 JSON</button><button data-action="screenshot"><svg class="i"><use href="#ic-camera"/></svg>下載預覽圖片</button>
     <button data-action="save"><svg class="i"><use href="#ic-save"/></svg>立即儲存本機</button>
     <div class="separator"></div>
     <button data-action="undo"><svg class="i"><use href="#ic-undo"/></svg>復原上一步</button>
@@ -179,7 +183,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="import-note">iPhone／Android：點「匯入模型」→「選擇檔案」→「瀏覽」，可選 STL。若檔案灰色，先複製到裝置內的「下載項目」。</div><div class="side-caption" style="margin-top:27px">我的模型 <span id="modelCount" style="font-weight:500">(0)</span></div>
     <div id="layerList" class="layers"><div class="layer-empty">尚未加入模型</div></div>
     <div class="side-box"><div class="soft-tag"><svg class="i small"><use href="#ic-check"/></svg> 免費 · 本機優先</div><p>模型自動儲存在此裝置瀏覽器。換手機或平板時，請先匯出 GLB 備份，再到另一台裝置匯入。GLB 會附帶機型資訊；也可另外下載 JSON 設定備忘。</p><button id="backupBtn" class="pill sm light" style="width:100%"><svg class="i small"><use href="#ic-download"/></svg> 備份設計專案</button></div>
-    <div class="side-footer">3D Studio · v0.5.0<br>支援多品牌列印平台與模型匯出<br>開源 Three.js · 無會員與雲端上傳</div>
+    <div class="side-footer">3D Studio · v0.6.0<br>支援多品牌列印平台與模型匯出<br>開源 Three.js · 無會員與雲端上傳</div>
   </nav>
   <main class="workspace" id="workspace">
     <div id="stage" aria-label="可操作的三維建模畫布"></div>
@@ -256,18 +260,49 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="advanced-footer-note">此版本使用免費開源幾何函式庫。首次運算時需連網載入，手機處理高面數網格可能較慢。切片及實體列印仍在品牌切片軟體完成。</div>
   </div>
 </div>
-<div class="overlay hidden" id="textModal" role="dialog" aria-modal="true" aria-label="文字浮雕與凹刻">
+<div class="overlay hidden" id="fitJointModal" role="dialog" aria-modal="true" aria-label="長條插榫與凹槽">
   <div class="dialog text-dialog">
-    <div class="dialog-head"><div><div class="dialog-title">文字設計 <span class="dialog-mini-label">Text → 3D</span></div><div class="dialog-sub">支援中文、英文與數字。使用裝置字型產生真正的立體幾何，不只是貼圖。</div></div><button id="textClose" class="icon-btn" aria-label="關閉文字工具"><svg class="i"><use href="#ic-x"/></svg></button></div>
-    <div class="printer-field"><label for="textValue">要加入的文字</label><input id="textValue" value="啾豆" maxlength="12" placeholder="例如 NANI、啾豆"/></div>
+    <div class="dialog-head"><div><div class="dialog-title">長條插榫＋凹槽</div><div class="dialog-sub">平放主體，在選定的平直邊加榫；底座由正上方開槽。適合鏤空人像和展示牌。</div></div><button class="icon-btn" data-studio-close="fitJointModal" aria-label="關閉">✕</button></div>
     <div class="printer-settings-grid two">
-      <div class="printer-field"><label for="textMode">製作方式</label><select id="textMode"><option value="raised">浮雕文字（獨立可編輯模型）</option><option value="engrave">凹刻到目前選取的模型</option></select></div>
-      <div class="printer-field"><label for="textHeight">文字實際高度（mm）</label><input id="textHeight" type="number" value="16" min="3" max="80" step="1" /></div>
-      <div class="printer-field"><label for="textDepth">凸起／刻入深度（mm）</label><input id="textDepth" type="number" value="1.2" min="0.4" max="8" step="0.2" /></div>
-      <div class="printer-field"><label for="textWeight">字型粗細</label><select id="textWeight"><option value="700">粗體（適合列印）</option><option value="500">一般字重</option></select></div>
+      <div class="printer-field"><label for="jointPart">主體</label><select id="jointPart"></select></div>
+      <div class="printer-field"><label for="jointBase">底座</label><select id="jointBase"></select></div>
+      <div class="printer-field"><label for="jointEdge">主體加榫邊</label><select id="jointEdge"><option value="front">前邊（−Y）</option><option value="back">後邊（＋Y）</option><option value="left">左邊（−X）</option><option value="right">右邊（＋X）</option></select></div>
+      <div class="printer-field"><label for="jointLength">榫長（mm）</label><input id="jointLength" type="number" value="50" min="3" step=".1"></div>
+      <div class="printer-field"><label for="jointDepth">插入深度（mm）</label><input id="jointDepth" type="number" value="5" min="1" step=".1"></div>
+      <div class="printer-field"><label for="jointGap">單邊間隙（mm）</label><input id="jointGap" type="number" value=".2" min="0" step=".05"></div>
     </div>
-    <div class="printer-note" style="margin-top:14px">以選取模型外框上表面置中擺放。浮雕文字會成為獨立零件，和底座重疊約 0.25 mm，可再用「合併」工具整合；凹刻會修改原模型，適合封閉的平頂底座。複雜曲面或破損 STL 可能失敗。</div>
-    <button id="textApply" class="pill primary advanced-action">建立立體文字</button>
+    <div class="printer-note" id="jointStats" aria-live="polite"></div>
+    <div class="printer-note">凹槽深度比插榫多 0.30 mm。已開槽的底座請先還原或使用未開槽版本。只有這兩件且有重疊時，會在平台空間足夠的情況下自動排開。</div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button id="jointCoupon" class="pill">下載試插件 3MF</button><button id="jointApply" class="pill primary">把插榫與凹槽做到模型上</button></div>
+  </div>
+</div>
+<div class="overlay hidden" id="printAuditModal" role="dialog" aria-modal="true" aria-label="列印前檢查">
+  <div class="dialog text-dialog">
+    <div class="dialog-head"><div><div class="dialog-title">列印前檢查</div><div class="dialog-sub">檢查所選物件，不修改模型。不相連的零件與細線會標在工作區。</div></div><button class="icon-btn" data-studio-close="printAuditModal" aria-label="關閉">✕</button></div>
+    <div class="printer-field"><label for="auditThreshold">細線／薄壁警示（mm）</label><input id="auditThreshold" type="number" min=".1" max="5" step=".05" value=".45"></div>
+    <div id="auditReport" class="advanced-report" aria-live="polite">尚未檢查。</div>
+    <div class="printer-note">橘色：抽樣疑似過細。紫色：不相連的區塊。紅色：開放邊或非流形邊。薄壁是抽樣估算，不取代切片預覽。</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="auditApply" class="pill primary">檢查選取物件</button><button id="auditShow" class="pill" disabled>關閉報告並看標記</button><button id="auditClear" class="pill">清除標記</button></div>
+  </div>
+</div>
+<div class="overlay hidden" id="textModal" role="dialog" aria-modal="true" aria-label="文字與圖案凹刻、浮雕">
+  <div class="dialog text-dialog">
+    <div class="dialog-head"><div><div class="dialog-title">文字／SVG 凹刻與浮雕</div><div class="dialog-sub">從成品外側預覽。適合已選取模型的平整表面。</div></div><button id="textClose" class="icon-btn" aria-label="關閉文字工具"><svg class="i"><use href="#ic-x"/></svg></button></div>
+    <div class="printer-settings-grid two">
+      <div class="printer-field"><label for="stampSource">來源</label><select id="stampSource"><option value="text">輸入文字</option><option value="svg">載入 SVG</option></select></div>
+      <div class="printer-field" id="stampWords"><label for="textValue">文字</label><input id="textValue" value="Forever love" maxlength="32"></div>
+      <div class="printer-field hidden" id="stampFileWrap"><label for="stampFile">SVG（請先把字和線條轉成路徑）</label><input id="stampFile" type="file" accept=".svg,image/svg+xml"></div>
+      <div class="printer-field"><label for="textMode">方式</label><select id="textMode"><option value="engrave">凹刻</option><option value="emboss">浮雕（與模型合為一件）</option><option value="raised">建立獨立圖案</option></select></div>
+      <div class="printer-field"><label for="stampFace">擺放表面</label><select id="stampFace"><option value="front">正面（−Y）</option><option value="bottom">底面（−Z）</option><option value="top">頂面（＋Z）</option><option value="back">背面（＋Y）</option></select></div>
+      <div class="printer-field"><label for="textHeight">圖案高度（mm）</label><input id="textHeight" type="number" value="7" min="1" max="100" step=".1"></div>
+      <div class="printer-field"><label for="textDepth">凸起／刻入深度（mm）</label><input id="textDepth" type="number" value=".8" min=".2" max="8" step=".1"></div>
+      <div class="printer-field" id="stampWeightWrap"><label for="textWeight">字型粗細</label><select id="textWeight"><option value="700">粗體</option><option value="500">一般</option></select></div>
+      <div class="printer-field"><label for="stampX">左右偏移（mm）</label><input id="stampX" type="number" value="0" step=".1"></div>
+      <div class="printer-field"><label for="stampY">上下偏移（mm）</label><input id="stampY" type="number" value="0" step=".1"></div>
+    </div>
+    <canvas id="stampPreviewCanvas" class="hidden" width="460" height="155" style="width:100%;height:auto;border-radius:9px" aria-label="從模型外側觀看圖案"></canvas>
+    <div class="printer-note" id="stampStatus" aria-live="polite">偏移設 0 即置中；底面預覽以翻過成品後的方向顯示。</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="stampPreviewBtn" class="pill">看外側預覽</button><button id="textApply" class="pill primary">套用圖案</button></div>
   </div>
 </div>
 <div class="overlay hidden" id="mirrorModal" role="dialog" aria-modal="true" aria-label="鏡像模型">
@@ -408,6 +443,7 @@ function historySnapshot(){return {models:root.children.map(c=>c.clone(true)),se
 function pushUndo(){undoStack.push(historySnapshot());if(undoStack.length>30)undoStack.shift();redoStack=[];refreshHistoryButtons();}
 function refreshHistoryButtons(){$('undoBtn').disabled=!undoStack.length;$('redoBtn').disabled=!redoStack.length;}
 function restore(state){
+ clearAuditMarks();
  stopMeasurement();transform.detach();root.clear();for(const m of state.models)root.add(m.clone(true));
  if(state.printer)profileSet(state.printer);
  const chosen=state.selectedId?root.children.find(m=>idOf(m)===state.selectedId):null;
@@ -416,7 +452,7 @@ function restore(state){
 function undo(){if(!undoStack.length)return notify('沒有可以復原的動作');redoStack.push(historySnapshot());restore(undoStack.pop());notify('已復原')}
 function redo(){if(!redoStack.length)return notify('沒有可以重做的動作');undoStack.push(historySnapshot());restore(redoStack.pop());notify('已重做')}
 function scheduleSave(){if(initializing)return;clearTimeout(autosaveTimer);$('saveStatus').textContent='變更尚未儲存';autosaveTimer=setTimeout(()=>saveProject(),1700)}
-function changed(){updateAll();scheduleSave()}
+function changed(){clearAuditMarks();updateAll();scheduleSave()}
 function updateAll(){refreshLayers();refreshInspector(false);updateSceneInfo();refreshHistoryButtons();$('emptyStage').style.display=root.children.length?'none':'block';}
 
 // Print profiles are geometric guides + user notes, not native machine G-code.
@@ -536,7 +572,7 @@ function arrangeAllVisible(){
 
 function updateSceneInfo(){requestDraw();const m=activeModel();const stat=m?`${short(dims(m).x)} × ${short(dims(m).y)} × ${short(dims(m).z)} mm`:`${root.children.length} 個模型 · ${triangles().toLocaleString()} 面`; $('sceneInfo').textContent=stat; const check=boundsStatus();$('bedStatus').textContent=check.beyond?'⚠ 超出列印範圍':printerTitle();$('bedStatus').style.color=check.beyond?'#d96d55':'';if(!$('printerModal').classList.contains('hidden')){const box=$('printerCheck');box.textContent=(check.ok?'✓ ':'⚠ ')+check.text;box.classList.toggle('model-warning',!check.ok);}}
 function refreshLayers(){const el=$('layerList');$('modelCount').textContent=`(${root.children.length})`;el.replaceChildren();if(!root.children.length){el.innerHTML='<div class="layer-empty">還沒有模型，點選右上角「新增模型」開始吧。</div>';return;}for(const m of root.children){const row=document.createElement('div');row.className='layer'+(selected===m?' active':'');row.innerHTML=`<span class="layer-icon">${svgIcon('cube')}</span><span class="layer-text"></span><button class="layer-eye" title="切換顯示">${svgIcon(m.visible?'eye':'hide')}</button>`;row.querySelector('.layer-text').textContent=m.name||'未命名模型';row.addEventListener('click',()=>{select(m);mobileClose()});row.querySelector('button').addEventListener('click',e=>{e.stopPropagation();pushUndo();m.visible=!m.visible;changed()});el.appendChild(row);}}
-function select(obj){selected=obj;transform.detach();if(obj){if(activeTool!=='orbit'){transform.attach(obj);transform.setMode(activeTool);} }refreshLayers();refreshInspector(true);updateSceneInfo();}
+function select(obj){if(obj!==selected)clearAuditMarks();selected=obj;transform.detach();if(obj){if(activeTool!=='orbit'){transform.attach(obj);transform.setMode(activeTool);} }refreshLayers();refreshInspector(true);updateSceneInfo();}
 function refreshInspector(force){const m=activeModel();$('noSelect').classList.toggle('hidden',!!m);$('inspectorContent').classList.toggle('hidden',!m);if(!m)return;const sz=dims(m);const map={sizeX:sz.x,sizeY:sz.y,sizeZ:sz.z,posX:m.position.x,posY:m.position.y,posZ:m.position.z,rotX:THREE.MathUtils.radToDeg(m.rotation.x),rotY:THREE.MathUtils.radToDeg(m.rotation.y),rotZ:THREE.MathUtils.radToDeg(m.rotation.z)};for(const [id,v] of Object.entries(map)){const e=$(id);if(document.activeElement!==e||force)e.value=nice(v)}if(document.activeElement!==$('modelName')||force)$('modelName').value=m.name||'未命名模型';$('modelKind').textContent=`${allMeshes(m).length} 個網格 · 目前已選取`;
 const mesh=allMeshes(m)[0];const hex=mesh?.material?.color ? '#'+mesh.material.color.getHexString():null;document.querySelectorAll('.color-chip').forEach(e=>e.classList.toggle('active',e.dataset.color===hex));}
 function setTool(t){if(measurementActive)stopMeasurement();activeTool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));transform.detach();if(t!=='orbit'&&selected){transform.attach(selected);transform.setMode(t)}notify(({orbit:'自由旋轉視角',translate:'拖曳移動模型',rotate:'拖曳旋轉模型',scale:'拖曳縮放模型'})[t]||t)}
@@ -741,13 +777,14 @@ function refreshAdvancedSelectors(){
 function findModelById(id){return root.children.find(o=>idOf(o)===id)||null}
 function meshTriangleCount(model){return allMeshes(model).reduce((n,o)=>n+Math.floor((o.geometry?.index?.count||o.geometry?.attributes?.position?.count||0)/3),0)}
 // Export world-space triangles with consistent attributes, including when an imported GLB uses nested groups.
-function csgGeometry(model){
+function csgGeometry(model,correctWinding=false){
  model.updateWorldMatrix(true,true);
  const geos=[];
  for(const mesh of allMeshes(model)){
   if(!mesh.visible||!mesh.geometry?.getAttribute('position'))continue;
   let geo=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();
   geo.applyMatrix4(mesh.matrixWorld);
+  if(correctWinding&&mesh.matrixWorld.determinant()<0)flipTriangleWinding(geo);
   for(const name of Object.keys(geo.attributes))if(name!=='position')geo.deleteAttribute(name);
   geo.clearGroups();const indexed=mergeVertices(geo,1e-5);geo.dispose();indexed.computeVertexNormals();geos.push(indexed);
  }
@@ -900,7 +937,7 @@ async function runRepair(){
 // v0.5 — real editable text solids + mirror, designed for touchscreen browsers.
 function openText(){mobileClose();hideMenu();$('textModal').classList.remove('hidden')}
 function openMirror(){if(!activeModel())return notify('請先點選要鏡像的模型');mobileClose();hideMenu();$('mirrorModal').classList.remove('hidden')}
-function makeTextSolid(text,height,depth,weight){
+function makeTextSolid(text,height,depth,weight,contoursOnly=false){
  // Rasterize the user's installed system glyphs, then trace pixel contours into real extruded geometry.
  // Unlike a floating texture, this can be exported as STL and physically printed.
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -956,35 +993,404 @@ function makeTextSolid(text,height,depth,weight){
   if(target)target.shape.holes.push(new THREE.Path(hole.points));
  }
  if(!outer.length)throw new Error('找不到可用的文字幾何輪廓');
+ if(contoursOnly)return loops.map(l=>l.points.map(v=>[v.x,v.y]));
  const geometry=new THREE.ExtrudeGeometry(outer.map(o=>o.shape),{depth,steps:1,bevelEnabled:false,curveSegments:1});
  geometry.computeVertexNormals();
  if((geometry.getAttribute('position')?.count||0)>210000)throw new Error('文字輪廓太複雜，請縮短文字或降低字重');
  return geometry;
 }
-async function addTextToModel(){
- const text=$('textValue').value.trim(),height=Number($('textHeight').value),depth=Number($('textDepth').value),weight=$('textWeight').value;
- const mode=$('textMode').value,target=activeModel();
- if(!text||text.length>12)return notify('請輸入 1～12 個字');
- if(!Number.isFinite(height)||height<3||height>80||!Number.isFinite(depth)||depth<.4||depth>8)return notify('請檢查文字高度或深度設定');
- if(mode==='engrave'&&!target)return notify('凹刻前請先選取一個平頂實體模型');
- await runAdvanced('正在產生文字幾何…',async()=>{
-  // Wait for actual platform font availability before canvas rasterization.
-  await document.fonts?.ready;
-  const geo=makeTextSolid(text,height,depth+(mode==='engrave'?.7:0),weight);
-  const b=target?bbox(target):null,c=b?b.getCenter(new THREE.Vector3()):new THREE.Vector3(0,0,0);
-  const top=b?b.max.z:0;
-  const holder=new THREE.Group();holder.name='文字 · '+text;idOf(holder);
-  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:MODEL_COLOR,roughness:.44,side:THREE.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;
-  holder.add(mesh);holder.position.set(c.x,c.y,mode==='engrave'?top-depth:top-.25);
-  if(mode==='engrave'){
-   triangleAllowance(target,holder);
-   const lib=await csgLibrary(),aGeo=csgGeometry(target),bGeo=csgGeometry(holder);
-   const result=await evaluateGeometry(aGeo,bGeo,'subtract',lib);
-   const output=objectFromBooleanGeometry(result,`凹刻「${text}」· ${target.name}`,modelColor(target));
-   commitAdvanced([output],[target],'文字凹刻');
-  }else{pushUndo();root.add(holder);select(holder);changed();$('textModal').classList.add('hidden');notify('文字已建立；與底座合併前可自由調整位置與大小');}
+// Print tools. Mesh processing runs locally; only pinned libraries are fetched.
+const manifoldURL='https://cdn.jsdelivr.net/npm/manifold-3d@3.3.2/manifold.js';
+let solidPromise;
+const auditLayer=new THREE.Group();
+scene.add(auditLayer);
+function solidLibrary(){
+ return solidPromise ||= import(manifoldURL).then(m=>m.default()).then(m=>{m.setup();return m}).catch(e=>{
+  solidPromise=null;console.warn(e);throw new Error('無法載入實體運算元件，請檢查網路再試');
  });
 }
+function scopedSolids(lib,fn){
+ const alive=[];
+ const keep=x=>{alive.push(x);return x};
+ try{return fn(keep)}finally{for(const x of alive.reverse())x.delete()}
+}
+function solidFromModel(lib,model){
+ const points=[],tris=[],v=new THREE.Vector3();
+ model.updateWorldMatrix(true,true);
+ model.traverseVisible(m=>{
+  const p=m.isMesh&&m.geometry?.getAttribute('position');if(!p)return;
+  const offset=points.length/3,idx=m.geometry.index,flip=m.matrixWorld.determinant()<0;
+  for(let i=0;i<p.count;i++){
+   v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);
+   if(![v.x,v.y,v.z].every(Number.isFinite))throw new Error('模型含無效座標');
+   points.push(v.x,v.y,v.z);
+  }
+  for(let j=0;j+2<(idx?.count??p.count);j+=3){
+   const a=idx?idx.getX(j):j,b=idx?idx.getX(j+1):j+1,c=idx?idx.getX(j+2):j+2;
+   tris.push(offset+a,offset+(flip?c:b),offset+(flip?b:c));
+  }
+ });
+ if(!tris.length)throw new Error('請先顯示要編輯的模型');
+ const mesh=new lib.Mesh({numProp:3,vertProperties:new Float32Array(points),triVerts:new Uint32Array(tris)});
+ mesh.merge();
+ try{
+  const solid=new lib.Manifold(mesh);
+  if(solid.isEmpty()||solid.volume()<=1e-5){solid.delete();throw new Error('empty')}
+  return solid;
+ }catch{throw new Error('「'+model.name+'」不是方向正確的封閉實體。請先使用「列印前檢查」。')}
+}
+function modelFromSolid(solid,name,color){
+ if(solid.isEmpty()||solid.volume()<=1e-5)throw new Error('沒有產生有效實體');
+ const m=solid.getMesh(),a=new Float32Array(m.numVert*3);
+ for(let i=0;i<m.numVert;i++)for(let j=0;j<3;j++)a[i*3+j]=m.vertProperties[i*m.numProp+j];
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.BufferAttribute(a,3));
+ geo.setIndex(new THREE.BufferAttribute(new Uint32Array(m.triVerts),1));
+ geo.computeVertexNormals();
+ const out=objectFromBooleanGeometry(geo,name,color);
+ geo.dispose();return out;
+}
+function toolValue(id,lo,hi){
+ const input=$(id), n=Number(input.value);
+ if(!input.value.trim()||!Number.isFinite(n)||n<lo||n>hi)throw new Error(input.labels[0].textContent+'需介於 '+lo+'～'+hi);
+ return n;
+}
+function toolReplace(outputs,old,modal,message){
+ if(old.some(m=>!root.children.includes(m)))throw new Error('選取的零件已變更，請重新開啟工具');
+ pushUndo();
+ const replacements=new Map(old.map((m,i)=>[m,outputs[i]]));
+ const ordered=root.children.map(m=>replacements.get(m)||m);
+ root.clear();for(const m of ordered)root.add(m);
+ select(outputs[0]);changed();$(modal).classList.add('hidden');notify(message+'，可按復原');
+}
+function cuboid(lib,keep,d,p){
+ return keep(keep(lib.Manifold.cube(d,true)).translate(p));
+}
+function ensureVolume(actual,expected,message){
+ if(!Number.isFinite(actual)||Math.abs(actual-expected)>Math.max(.015,expected*.035))throw new Error(message);
+}
+function jointConfig(){
+ const part=findModelById($('jointPart').value),base=findModelById($('jointBase').value);
+ if(!part||!base||part===base||!part.visible||!base.visible)throw new Error('請選擇兩個不同且可見的物件');
+ const p=bbox(part),b=bbox(base),ps=p.getSize(new THREE.Vector3()),bs=b.getSize(new THREE.Vector3());
+ const edge=$('jointEdge').value, ax=edge==='front'||edge==='back'?'y':'x',along=ax==='x'?'y':'x', positive=edge==='back'||edge==='right', dir=positive?1:-1;
+ const len=toolValue('jointLength',3,250), depth=toolValue('jointDepth',1,40), gap=toolValue('jointGap',0,2);
+ const thickness=ps.z,gl=len+2*gap,gw=thickness+2*gap,gd=depth+.3;
+ if(thickness<.5||thickness>24)throw new Error('請先把薄板主體平放，厚度需介於 0.5～24 mm');
+ if(len>ps[along]+.01)throw new Error('插榫長度超過主體邊長');
+ if(gl>bs.x-2||gw>bs.y-2||gd>bs.z-1.2)throw new Error('底座太小，需保留側壁至少 1 mm、槽底至少 1.2 mm');
+ return {part,base,p,b,ax,along,positive,dir,len,depth,gap,thickness,gl,gw,gd};
+}
+function jointStats(){
+ try{const c=jointConfig();$('jointStats').textContent='插榫 '+[c.len,c.thickness,c.depth].map(short).join(' × ')+' mm ｜ 凹槽 '+[c.gl,c.gw,c.gd].map(short).join(' × ')+' mm（長 × 寬 × 深）'}catch(e){$('jointStats').textContent=e.message}
+}
+function jointDefault(){
+ const a=findModelById($('jointPart').value),b=findModelById($('jointBase').value);
+ if(a&&b&&a!==b){const side=['front','back'].includes($('jointEdge').value)?'x':'y';$('jointLength').value=Math.max(3,Math.floor(Math.min(dims(a)[side],dims(b).x-2.5,130)*10)/10)}
+ jointStats();
+}
+function openFitJoint(){
+ hideMenu();mobileClose();
+ const ms=root.children.filter(m=>m.visible);
+ if(ms.length<2)return notify('請先建立或匯入主體及底座兩個物件');
+ const selectedAsPart=ms.includes(activeModel())?activeModel():ms[0];
+ for(const id of ['jointPart','jointBase']){
+  const s=$(id);s.replaceChildren();
+  for(const m of ms){const o=document.createElement('option');o.value=idOf(m);o.textContent=m.name;s.append(o)}
+ }
+ $('jointPart').value=idOf(selectedAsPart);
+ $('jointBase').value=idOf(ms.find(m=>m!==selectedAsPart));
+ jointDefault();$('fitJointModal').classList.remove('hidden');
+}
+async function runJoint(coupon){
+ await runAdvanced(coupon?'正在製作一小段試插件…':'正在計算插榫與凹槽…',async()=>{
+  const c=jointConfig(),lib=await solidLibrary();
+  scopedSolids(lib,keep=>{
+   if(coupon){
+    const len=Math.min(c.len,22),gl=len+2*c.gap,w=Math.max(c.gw+8,14),h=c.gd+2;
+    const block=cuboid(lib,keep,[gl+8,w,h],[0,0,h/2]);
+    const cutter=cuboid(lib,keep,[gl,c.gw,c.gd+.4],[0,0,h+(.4-c.gd)/2]);
+    const socket=keep(block.subtract(cutter));
+    const plug=cuboid(lib,keep,[len,c.depth+6,c.thickness],[0,w/2+(c.depth+6)/2+5,c.thickness/2]);
+    const a=modelFromSolid(socket,'試插件 · 凹槽',0xc5a37e),b=modelFromSolid(plug,'試插件 · 插榫',0x464c59);
+    download(new Blob([encode3MF([a,b])],{type:'model/3mf'}),'3D-Studio-長榫試插件.3mf');
+    for(const m of [a,b])for(const mesh of allMeshes(m)){mesh.geometry.dispose();mesh.material.dispose()}
+    notify('已下載試插件，先確認鬆緊再印完整模型');
+    return;
+   }
+   triangleAllowance(c.part,c.base);
+   const part=keep(solidFromModel(lib,c.part)),base=keep(solidFromModel(lib,c.base));
+   const rail=.85,out=.40,at=c.positive?c.p.max[c.ax]:c.p.min[c.ax],center=c.p.getCenter(new THREE.Vector3());
+   const boxAt=(length,start,end)=>{
+    const d=new THREE.Vector3(),p=center.clone();
+    d[c.ax]=end-start;d[c.along]=length;d.z=c.thickness;
+    p[c.ax]=at+c.dir*(start+end)/2;
+    return cuboid(lib,keep,d.toArray(),p.toArray());
+   };
+   const probe=boxAt(c.len,-rail,-.05),joined=keep(part.intersect(probe));
+   ensureVolume(joined.volume(),c.len*c.thickness*(rail-.05),'主體這一邊沒有足夠長的實心直邊。請縮短插榫、換一邊或平放主體。');
+   const tab=boxAt(c.len,-rail,c.depth),withTab=keep(part.add(tab));
+   ensureVolume(withTab.volume()-part.volume(),c.len*c.thickness*c.depth,'插榫未正確接合，請改用平直邊。');
+   const b=c.b.getCenter(new THREE.Vector3());
+   const cutter=cuboid(lib,keep,[c.gl,c.gw,c.gd+out],[b.x,b.y,c.b.max.z+(out-c.gd)/2]);
+   const cut=keep(base.subtract(cutter));
+   ensureVolume(base.volume()-cut.volume(),c.gl*c.gw*c.gd,'底座開槽位置不是完整實心；請改用未開槽的平頂底座。');
+   const a=modelFromSolid(withTab,c.part.name+' · 長榫',modelColor(c.part)),z=modelFromSolid(cut,c.base.name+' · 一字槽',modelColor(c.base));
+   if(root.children.length===2&&bbox(a).intersectsBox(bbox(z))){
+    const sa=dims(a),sz=dims(z),gap=7;
+    const axis=sa.y+sz.y+gap<=printer.y?'y':sa.x+sz.x+gap<=printer.x?'x':null;
+    if(axis){
+     const cross=axis==='x'?'y':'x';
+     a.position[cross]-=bbox(a).getCenter(new THREE.Vector3())[cross];
+     z.position[cross]-=bbox(z).getCenter(new THREE.Vector3())[cross];
+     a.position[axis]-=bbox(a).getCenter(new THREE.Vector3())[axis]+(sz[axis]+gap)/2;
+     z.position[axis]-=bbox(z).getCenter(new THREE.Vector3())[axis]-(sa[axis]+gap)/2;
+    }
+   }
+   toolReplace([a,z],[c.part,c.base],'fitJointModal','主體與底座已加入匹配的插榫和凹槽');
+  });
+ });
+}
+function resetStampPreview(){$('stampPreviewCanvas').classList.add('hidden');$('stampStatus').textContent='偏移設 0 即置中；底面預覽以翻過成品後的方向顯示。';}
+function stampInputs(){
+ const isSVG=$('stampSource').value==='svg';
+ $('stampWords').classList.toggle('hidden',isSVG);
+ $('stampWeightWrap').classList.toggle('hidden',isSVG);
+ $('stampFileWrap').classList.toggle('hidden',!isSVG);
+ resetStampPreview();
+}
+function safeSvgMarkup(raw){
+ if(/<!DOCTYPE|<!ENTITY/i.test(raw))throw new Error('不支援含外部宣告的 SVG');
+ const doc=new DOMParser().parseFromString(raw,'image/svg+xml');
+ if(doc.querySelector('parsererror')||doc.documentElement.localName!=='svg')throw new Error('請選擇有效的 SVG');
+ const allowed=new Set(['svg','g','path','polygon','polyline','rect','circle','ellipse','title','desc','metadata','defs','use','line']);
+ const nodes=[...doc.querySelectorAll('*')];if(nodes.length>1000)throw new Error('SVG 圖案太複雜，請先簡化');
+ for(const el of nodes){
+  if(!allowed.has(el.localName))el.remove();
+  for(const a of [...el.attributes]){
+   if(/^on/i.test(a.localName)||((a.localName==='href'||a.localName==='src')&&!a.value.startsWith('#'))||/url\s*\(/i.test(a.value))el.removeAttributeNode(a);
+  }
+ }
+ return new XMLSerializer().serializeToString(doc);
+}
+function contourSection(lib,keep,polys,rule='NonZero'){return keep(new lib.CrossSection(polys,rule))}
+async function stampSection(lib,keep,input){
+ let s,title;
+ if(!input.file){
+  const txt=input.words;
+  const shapes=makeTextSolid(txt,input.h,1,input.weight,true);
+  s=contourSection(lib,keep,shapes);title=txt;
+ }else{
+  const paths=svgLoader.parse(safeSvgMarkup(await input.file.text())).paths;
+  if(paths.length>500)throw new Error('SVG 路徑過多，請先合併或簡化');
+  let count=0;const sections=[];
+  for(const p of paths){
+   const style=p.userData?.style||{};
+   if(style.fill==='none'||style.visibility==='hidden'||Number(style.fillOpacity)===0)continue;
+   const contours=p.subPaths.map(path=>path.getPoints(12)).filter(poly=>poly.length>=3).map(poly=>poly.map(v=>[v.x,-v.y]));
+   count+=contours.reduce((n,p)=>n+p.length,0);if(count>18000)throw new Error('SVG 曲線太複雜，請先簡化');
+   if(contours.length)sections.push(contourSection(lib,keep,contours,style.fillRule==='evenodd'?'EvenOdd':'NonZero'));
+  }
+  if(!sections.length)throw new Error('找不到填色封閉區域，請把 SVG 描邊或文字轉換成填色路徑');
+  s=keep(lib.CrossSection.union(sections));title=input.file.name.replace(/\.svg$/i,'');
+ }
+ if(s.isEmpty())throw new Error('此圖案沒有可製作的填色區域');
+ const b=s.bounds(),w=b.max[0]-b.min[0],h=b.max[1]-b.min[1];
+ if(!(w>0&&h>0))throw new Error('圖案的長寬無效');
+ return {section:keep(keep(s.translate([-(b.min[0]+b.max[0])/2,-(b.min[1]+b.max[1])/2])).scale([input.h/h,input.h/h])),title,width:w*input.h/h};
+}
+function faceAxes(kind,bb){
+ const c=bb.getCenter(new THREE.Vector3()),s=bb.getSize(new THREE.Vector3()),origin=c.toArray();
+ if(kind==='top'){origin[2]=bb.max.z;return {u:[1,0,0],v:[0,1,0],n:[0,0,1],origin,w:s.x,h:s.y,d:s.z}}
+ if(kind==='bottom'){origin[2]=bb.min.z;return {u:[1,0,0],v:[0,-1,0],n:[0,0,-1],origin,w:s.x,h:s.y,d:s.z}}
+ if(kind==='back'){origin[1]=bb.max.y;return {u:[-1,0,0],v:[0,0,1],n:[0,1,0],origin,w:s.x,h:s.z,d:s.y}}
+ origin[1]=bb.min.y;return {u:[1,0,0],v:[0,0,1],n:[0,-1,0],origin,w:s.x,h:s.z,d:s.y};
+}
+function stampDraw(s,axes,width,h,x,y,mode){
+ const can=$('stampPreviewCanvas'),ctx=can.getContext('2d'),W=can.width,H=can.height;
+ const w=axes?.w||width+4,d=axes?.h||h+4,sc=Math.min((W-18)/w,(H-18)/d);
+ ctx.clearRect(0,0,W,H);ctx.fillStyle='#dde5f0';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#9aabc1';ctx.fillRect((W-w*sc)/2,(H-d*sc)/2,w*sc,d*sc);
+ ctx.beginPath();
+ for(const poly of s.toPolygons()){
+  for(let i=0;i<poly.length;i++){const u=W/2+(poly[i][0]+x)*sc,v=H/2-(poly[i][1]+y)*sc;i?ctx.lineTo(u,v):ctx.moveTo(u,v)}
+  ctx.closePath();
+ }
+ ctx.fillStyle=mode==='engrave'?'#243447':'#f7f8fb';ctx.fill('evenodd');
+ can.classList.remove('hidden');
+}
+async function runStamp(preview){
+ $('stampStatus').textContent='正在處理圖案…';
+ await runAdvanced(preview?'正在製作外側預覽…':'正在製作凹刻／浮雕…',async()=>{
+  try{
+   const target=activeModel(), mode=$('textMode').value,side=$('stampFace').value,
+    h=toolValue('textHeight',1,100),depth=toolValue('textDepth',.2,8),x=toolValue('stampX',-250,250),y=toolValue('stampY',-250,250);
+   if(mode!=='raised'&&(!target||!target.visible))throw new Error('請先選取要加工的可見模型');
+   const svg=$('stampSource').value==='svg',file=svg?$('stampFile').files[0]:null,words=$('textValue').value.trim(),weight=$('textWeight').value;
+   if(svg&&(!file||file.size>500000))throw new Error('請選擇 500 KB 以內的 SVG');
+   if(!svg&&(!words||words.length>32))throw new Error('請輸入 1～32 個字元');
+   const lib=await solidLibrary();
+   await document.fonts?.ready;
+   const keepers=[],keep=x=>{keepers.push(x);return x};
+   try{
+    const {section,title,width}=await stampSection(lib,keep,{file,h,weight,words});
+    const axes=target&&mode!=='raised'?faceAxes(side,bbox(target)):null;
+    if(axes&&(width+2*Math.abs(x)>axes.w-.4||h+2*Math.abs(y)>axes.h-.4))throw new Error('圖案會超出表面，請縮小高度或減少偏移');
+    if(mode==='engrave'&&depth>axes.d-.6)throw new Error('刻入太深，請至少保留 0.6 mm 底厚');
+    if(preview){
+     stampDraw(section,axes,width,h,axes?x:0,axes?y:0,mode);
+     $('stampStatus').textContent='外側正視預覽：'+short(width)+' × '+short(h)+' mm，深度 '+short(depth)+' mm。平面圖僅供核對位置與字向。';
+     return;
+    }
+    if(mode==='raised'){
+     const solid=keep(keep(section.extrude(depth)).translate([x,y,0]));
+     const output=modelFromSolid(solid,'圖案 · '+title,MODEL_COLOR);
+     pushUndo();root.add(output);select(output);changed();$('textModal').classList.add('hidden');notify('獨立圖案已建立');return;
+    }
+    triangleAllowance(target);
+    const model=keep(solidFromModel(lib,target));
+    const cut=mode==='engrave',overlap=.3,localZ=cut?-depth:-overlap;
+    const p=axes.origin.map((a,i)=>a+axes.u[i]*x+axes.v[i]*y+axes.n[i]*localZ);
+    const tool=keep(keep(section.extrude(depth+overlap)).transform([...axes.u,0,...axes.v,0,...axes.n,0,...p,1]));
+    const expected=section.area()*(cut?depth:overlap),intersection=keep(model.intersect(tool));
+    ensureVolume(intersection.volume(),expected,'圖案沒有完整接觸平坦實心表面；請改位置、縮小圖案或換一面');
+    const output=keep(cut?model.subtract(tool):model.add(tool));
+    const result=modelFromSolid(output,(cut?'凹刻':'浮雕')+' · '+target.name,modelColor(target));
+    const z=bbox(result).min.z;if(z<-.0001&&bbox(target).min.z>=-.001)result.position.z-=z;
+    toolReplace([result],[target],'textModal',cut?'凹刻完成':'浮雕完成');
+   }finally{for(const x of keepers.reverse())x.delete()}
+  }catch(e){$('stampStatus').textContent=e.message;throw e}
+ });
+}
+function clearAuditMarks(){
+ for(const m of [...auditLayer.children]){auditLayer.remove(m);m.geometry.dispose();m.material.dispose()}
+ requestDraw();
+}
+function auditMark(pts,color,size){
+ if(!pts.length)return;
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts.flatMap(p=>p.toArray()),3));
+ const mat=new THREE.PointsMaterial({color,size,sizeAttenuation:false,depthTest:false,depthWrite:false});
+ const p=new THREE.Points(g,mat);p.renderOrder=30;auditLayer.add(p);
+}
+function auditTopology(model){
+ const geo=csgGeometry(model,true),p=geo.getAttribute('position'),tri=geo.index;
+ const lookup=new Map(),verts=[],nodes=[],edges=new Map(),parent=[],rank=[];
+ const faceN=Math.floor((tri?.count||p.count)/3), point=new THREE.Vector3();
+ if(faceN>90000){geo.dispose();throw new Error('檢查上限為 90,000 面，請將較大的模型分開檢查')}
+ const welded=[];
+ for(let i=0;i<p.count;i++){
+  point.fromBufferAttribute(p,i);
+  if(![point.x,point.y,point.z].every(Number.isFinite)){geo.dispose();throw new Error('模型含無效座標')}
+  const key=point.toArray().map(x=>Math.round(x*10000)).join(',');
+  if(!lookup.has(key)){lookup.set(key,verts.length);verts.push(point.clone())}
+  welded.push(lookup.get(key));
+ }
+ const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i};
+ const join=(a,b)=>{a=find(a);b=find(b);if(a===b)return;if(rank[a]<rank[b])[a,b]=[b,a];parent[b]=a;if(rank[a]===rank[b])rank[a]++};
+ let degenerate=0;
+ const delta=new THREE.Vector3(),cross=new THREE.Vector3();
+ for(let i=0;i<faceN;i++){
+  const ids=[0,1,2].map(j=>welded[tri?tri.getX(i*3+j):i*3+j]);
+  const [a,b,c]=ids.map(j=>verts[j]);
+  const area=cross.subVectors(b,a).cross(delta.subVectors(c,a)).length()/2;
+  if(new Set(ids).size!==3||area<1e-9){degenerate++;continue}
+  const id=nodes.length;nodes.push({ids,area});parent.push(id);rank.push(0);
+  for(let j=0;j<3;j++){
+   const x=ids[j],y=ids[(j+1)%3],l=Math.min(x,y),r=Math.max(x,y),k=l+':'+r;
+   let e=edges.get(k);
+   if(!e){e={l,r,count:0,sense:0,face:id};edges.set(k,e)}
+   else join(e.face,id);
+   e.count++;e.sense+=x===l?1:-1;
+  }
+ }
+ const bad=[], other=[];
+ let open=0,non=0,winding=0;
+ for(const {l,r,count,sense} of edges.values()){
+  if(count===1)open++;else if(count>2)non++;else if(sense!==0)winding++;else continue;
+  if(bad.length<450)bad.push(verts[l].clone().lerp(verts[r],.5));
+ }
+ const components=new Map();
+ for(let i=0;i<nodes.length;i++){
+  const k=find(i),{area,ids}=nodes[i];
+  if(!components.has(k))components.set(k,{area:0,pt:verts[ids[0]].clone()});
+  components.get(k).area+=area;
+ }
+ const sorted=[...components.values()].sort((a,b)=>b.area-a.area);
+ const notable=new Set();
+ for(let i=1;i<Math.min(sorted.length,301);i++)notable.add(sorted[i]);
+ for(const c of notable)other.push(c.pt);
+ // Use the original transformed face order for the thickness probes, with visibility/handedness respected.
+ const probe=[],stride=Math.max(1,Math.ceil(nodes.length/2100));
+ for(let i=0;i<nodes.length;i+=stride){
+  const {ids,area}=nodes[i];if(area<.00001)continue;
+  const [a,b,c]=ids.map(j=>verts[j]);
+  const p=a.clone().add(b).add(c).multiplyScalar(1/3);
+  const normal=b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+  probe.push({p,normal});
+ }
+ return {geo,bad,other,components:sorted.length,faceN,open,non,winding,degenerate,probe};
+}
+async function auditThin(scan,limit){
+ const {MeshBVH}=await import('three-mesh-bvh');
+ const tree=new MeshBVH(scan.geo,{maxLeafSize:12});
+ const ray=new THREE.Ray(),hits=[];
+ let min=Infinity,count=0;
+ for(const {p,normal} of scan.probe){
+  ray.direction.copy(normal).negate();ray.origin.copy(p).addScaledVector(ray.direction,.002);
+  const h=tree.raycastFirst(ray,THREE.DoubleSide,0,limit);
+  if(!h||!h.face||h.face.normal.dot(ray.direction)<.82||h.distance+.002>=limit)continue;
+  min=Math.min(min,h.distance+.002);count++;
+  if(hits.length<450)hits.push(p);
+ }
+ return {hits,min,count};
+}
+function openPrintAudit(){
+ hideMenu();mobileClose();
+ if(!activeModel())return notify('請先選取要檢查的模型');
+ $('auditThreshold').value=short(Math.max(.1,Number(printer.nozzle||.4)*1.12));
+ $('auditReport').textContent='已選取：'+activeModel().name;
+ $('auditShow').disabled=true;
+ $('printAuditModal').classList.remove('hidden');
+}
+async function runPrintAudit(){
+ const model=activeModel();if(!model||!model.visible)return notify('請先選取可見的模型');
+ clearAuditMarks();$('auditShow').disabled=true;
+ await runAdvanced('正在檢查模型與抽樣量測…',async()=>{
+  try{
+   const lim=toolValue('auditThreshold',.1,5);
+   if(meshTriangleCount(model)>90000)throw new Error('檢查上限為 90,000 面，請將較大的模型分開檢查');
+   const scan=auditTopology(model);
+   try{
+    let res=null,thinStatus='';
+    if(scan.open||scan.non||scan.winding)thinStatus='網格有問題，先不估算薄壁。';
+    else try{res=await auditThin(scan,lim)}catch(e){console.warn(e);thinStatus='薄壁估算未完成，其他檢查不受影響。'}
+    auditMark(scan.bad,0xf14352,7);
+    auditMark(scan.other,0xa54dff,10);
+    if(res){auditMark(res.hits,0xf8891c,6);thinStatus=res.count?'抽樣疑似薄壁：'+res.count+' 處，最薄抽樣約 '+short(res.min)+' mm':'抽樣未發現低於 '+short(lim)+' mm 的薄壁'}
+    $('auditReport').textContent=[
+     model.name+'｜'+scan.faceN.toLocaleString()+' 面',
+     '開放邊 '+scan.open+'｜非流形邊 '+scan.non+'｜方向衝突 '+scan.winding+'｜退化面 '+scan.degenerate,
+     '連通區塊 '+scan.components+' 個'+(scan.components>1?'（最大的以外皆標紫點，可能為有意分件）':''),
+     thinStatus
+    ].join('\n');
+    $('auditShow').disabled=false;requestDraw();
+   }finally{scan.geo.dispose()}
+  }catch(e){$('auditReport').textContent=e.message;throw e}
+ });
+}
+document.querySelectorAll('[data-studio-close]').forEach(b=>b.onclick=()=>$(b.dataset.studioClose).classList.add('hidden'));
+for(const id of ['jointPart','jointBase','jointEdge'])$(id).addEventListener('change',jointDefault);
+for(const id of ['jointLength','jointDepth','jointGap'])$(id).addEventListener('input',jointStats);
+$('jointApply').onclick=()=>runJoint(false);
+$('jointCoupon').onclick=()=>runJoint(true);
+$('stampSource').onchange=stampInputs;
+$('stampPreviewBtn').onclick=()=>runStamp(true);
+$('textApply').onclick=()=>runStamp(false);
+for(const id of ['textValue','stampFile','textMode','stampFace','textHeight','textDepth','textWeight','stampX','stampY'])$(id).addEventListener('input',resetStampPreview);
+$('auditApply').onclick=runPrintAudit;
+$('auditShow').onclick=()=>{$('printAuditModal').classList.add('hidden');frame()};
+$('auditClear').onclick=()=>{clearAuditMarks();$('auditReport').textContent='已清除工作區標記。';$('auditShow').disabled=true};
+
 function flipTriangleWinding(geometry){
  const count=geometry.getAttribute('position')?.count||0;
  for(const attr of Object.values(geometry.attributes)){
@@ -1018,7 +1424,7 @@ function mirrorSelected(){
 // UI events
 $('menuBtn').onclick=()=>mobileOpen('sidebar');$('inspectorBtn').onclick=()=>mobileOpen('inspector');$('closeInspector').onclick=mobileClose;$('mobileScrim').onclick=mobileClose;
 $('importBtn').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('fileInput').click()}};$('fileInput').onchange=e=>importFiles([...e.target.files]);
-$('textBtn').onclick=openText;$('mirrorBtn').onclick=openMirror;$('textClose').onclick=()=>{$('textModal').classList.add('hidden')};$('mirrorClose').onclick=()=>{$('mirrorModal').classList.add('hidden')};$('textApply').onclick=addTextToModel;$('mirrorApply').onclick=mirrorSelected;
+$('textBtn').onclick=openText;$('mirrorBtn').onclick=openMirror;$('textClose').onclick=()=>{$('textModal').classList.add('hidden')};$('mirrorClose').onclick=()=>{$('mirrorModal').classList.add('hidden')};$('mirrorApply').onclick=mirrorSelected;
 $('sketchBtn').onclick=$('mobileSketch').onclick=()=>{points=[];drawSketch();$('sketchModal').classList.remove('hidden');mobileClose()};
 $('sketchClose').onclick=()=>$('sketchModal').classList.add('hidden');$('sketchClear').onclick=()=>{points=[];drawSketch()};$('sketchCreate').onclick=makeSketch;
 $('addBtn').onclick=()=>$('shapeModal').classList.remove('hidden');$('shapeClose').onclick=()=>$('shapeModal').classList.add('hidden');document.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>addShape(b.dataset.shape));
@@ -1033,12 +1439,12 @@ $('modelName').addEventListener('change',e=>{if(!activeModel())return;pushUndo()
 for(const id of ['sizeX','sizeY','sizeZ','posX','posY','posZ','rotX','rotY','rotZ'])$(id).addEventListener('change',e=>applyInspector(id,e.target.value));
 $('colors').addEventListener('click',e=>{const btn=e.target.closest('[data-color]');if(btn)setColor(btn.dataset.color)});$('customColor').addEventListener('change',e=>setColor(e.target.value));
 $('moreBtn').onclick=e=>{e.stopPropagation();$('moreMenu').classList.toggle('hidden')};
-document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.5.0\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
+document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'fit-joint':openFitJoint();break;case'print-audit':openPrintAudit();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.6.0\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 長條插榫、SVG 凹刻／浮雕與列印前檢查\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
 document.addEventListener('click',e=>{if(!e.target.closest('#moreBtn')&&!e.target.closest('#moreMenu'))hideMenu()});
 document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-side]').forEach(x=>x.classList.toggle('selected',x===b));const a=b.dataset.side;if(a==='sketch')$('sketchBtn').click();else if(a==='text')openText();else if(a==='import')$('fileInput').click();else if(a==='printer')openPrinter();else if(a==='advanced')showAdvanced();else if(a==='arrange')showArrange();else if(a==='measure')startMeasurement();else mobileClose()});
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$('frameBtn').onclick=frame;$('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));$('gridBtn').onclick=()=>{grid.visible=!grid.visible;requestDraw();notify(grid.visible?'已顯示平台網格':'已隱藏平台網格')};
-for(const modal of ['sketchModal','shapeModal','printerModal','advancedModal','arrangeModal','textModal','mirrorModal'])$(modal).addEventListener('click',e=>{if(e.target===$(modal))$(modal).classList.add('hidden')});
+for(const modal of ['sketchModal','shapeModal','printerModal','advancedModal','arrangeModal','textModal','mirrorModal','fitJointModal','printAuditModal'])$(modal).addEventListener('click',e=>{if(e.target===$(modal))$(modal).classList.add('hidden')});
 stage.addEventListener('pointerdown',e=>{downAt={x:e.clientX,y:e.clientY,t:Date.now()}});
 stage.addEventListener('pointerup',e=>{
  if(!downAt)return;const start=downAt;downAt=null;
@@ -1052,7 +1458,7 @@ stage.addEventListener('pointerup',e=>{
  else if(!e.target.closest('.tool-dock'))select(null);
 });
 stage.addEventListener('dragover',e=>{e.preventDefault()});stage.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files?.length)importFiles([...e.dataTransfer.files])});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){mobileClose();hideMenu();$('sketchModal').classList.add('hidden');$('shapeModal').classList.add('hidden');$('printerModal').classList.add('hidden');$('advancedModal').classList.add('hidden');$('arrangeModal').classList.add('hidden');$('textModal').classList.add('hidden');$('mirrorModal').classList.add('hidden');stopMeasurement();return}const typing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);if(typing)return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();removeSelected()}if(e.key.toLowerCase()==='g'&&!e.ctrlKey&&!e.metaKey)setTool('translate');if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey)setTool('rotate');if(e.key.toLowerCase()==='s'&&!e.ctrlKey&&!e.metaKey)setTool('scale');});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){mobileClose();hideMenu();$('sketchModal').classList.add('hidden');$('shapeModal').classList.add('hidden');$('printerModal').classList.add('hidden');$('advancedModal').classList.add('hidden');$('arrangeModal').classList.add('hidden');$('textModal').classList.add('hidden');$('mirrorModal').classList.add('hidden');$('fitJointModal').classList.add('hidden');$('printAuditModal').classList.add('hidden');clearAuditMarks();stopMeasurement();return}const typing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);if(typing)return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();removeSelected()}if(e.key.toLowerCase()==='g'&&!e.ctrlKey&&!e.metaKey)setTool('translate');if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey)setTool('rotate');if(e.key.toLowerCase()==='s'&&!e.ctrlKey&&!e.metaKey)setTool('scale');});
 if(window.innerWidth<=850){$('menuBtn').classList.remove('hidden');$('closeInspector').classList.remove('hidden')}
 window.addEventListener('resize',()=>{$('menuBtn').classList.toggle('hidden',window.innerWidth>850);$('closeInspector').classList.toggle('hidden',window.innerWidth>850);if(window.innerWidth>850)mobileClose()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&autosaveTimer)saveProject()});
