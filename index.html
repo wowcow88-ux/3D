@@ -152,6 +152,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <button id="moreBtn" class="icon-btn" title="更多功能" aria-label="更多功能"><svg class="i"><use href="#ic-more"/></svg></button>
   </div>
   <div id="moreMenu" class="dropdown hidden" role="menu">
+    <button data-action="export-3mf"><svg class="i"><use href="#ic-download"/></svg>匯出分件模型 3MF</button>
     <button data-action="export-glb"><svg class="i"><use href="#ic-save"/></svg>備份完整專案 GLB</button>
     <button data-action="import"><svg class="i"><use href="#ic-upload"/></svg>從檔案 App 選擇模型</button>
     <button data-action="printer"><svg class="i"><use href="#ic-sliders"/></svg>選擇印表機與列印設定</button>
@@ -328,6 +329,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import { ThreeMFLoader } from 'three/addons/loaders/3MFLoader.js';
+import { zipSync, unzipSync, strToU8, strFromU8 } from 'three/addons/libs/fflate.module.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const $ = id => document.getElementById(id);
@@ -348,7 +350,7 @@ const printerTitle=()=>printer.id==='custom'?(printer.customName.trim()||'自訂
 
 const MAX_FILE_MB = 60;
 const scene = new THREE.Scene();
-const root = new THREE.Group(); root.name = '3D Studio 工作專案'; scene.add(root);
+const root = new THREE.Group(); root.name = '3D Studio 工作專案'; root.userData.studioProject=true; scene.add(root);
 const stage = $('stage');
 const camera = new THREE.PerspectiveCamera(37, 1, 0.1, 8000);
 camera.up.set(0,0,1);
@@ -382,8 +384,13 @@ const stlLoader=new STLLoader(), objLoader=new OBJLoader(),gltfLoader=new GLTFLo
 const resizeObserver=new ResizeObserver(()=>resize());resizeObserver.observe(stage);
 let selected=null,activeTool='orbit',undoStack=[],redoStack=[],autosaveTimer=null,isSaving=false,saveAgain=false,toastTimer=null,dbPromise=null,initializing=true;
 let downAt=null;
-function resize(){let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
-function animate(){requestAnimationFrame(animate);orbit.update();renderer.render(scene,camera)}animate();resize();
+let pendingFrame=0;
+function requestDraw(){if(!pendingFrame&&!document.hidden)pendingFrame=requestAnimationFrame(()=>{pendingFrame=0;orbit.update();renderer.render(scene,camera);});}
+function resize(){let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);requestDraw();}
+orbit.addEventListener('change',requestDraw);
+transform.addEventListener('change',requestDraw);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&pendingFrame){cancelAnimationFrame(pendingFrame);pendingFrame=0;}else if(!document.hidden)requestDraw();});
+resize();
 function notify(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3200)}
 function setBusy(b,text='正在處理模型…'){$('busy').classList.toggle('hidden',!b);$('busyText').textContent=text;}
 function hideMenu(){$('moreMenu').classList.add('hidden')}
@@ -527,7 +534,7 @@ function arrangeAllVisible(){
 }
 
 
-function updateSceneInfo(){const m=activeModel();const stat=m?`${short(dims(m).x)} × ${short(dims(m).y)} × ${short(dims(m).z)} mm`:`${root.children.length} 個模型 · ${triangles().toLocaleString()} 面`; $('sceneInfo').textContent=stat; const check=boundsStatus();$('bedStatus').textContent=check.beyond?'⚠ 超出列印範圍':printerTitle();$('bedStatus').style.color=check.beyond?'#d96d55':'';if(!$('printerModal').classList.contains('hidden')){const box=$('printerCheck');box.textContent=(check.ok?'✓ ':'⚠ ')+check.text;box.classList.toggle('model-warning',!check.ok);}}
+function updateSceneInfo(){requestDraw();const m=activeModel();const stat=m?`${short(dims(m).x)} × ${short(dims(m).y)} × ${short(dims(m).z)} mm`:`${root.children.length} 個模型 · ${triangles().toLocaleString()} 面`; $('sceneInfo').textContent=stat; const check=boundsStatus();$('bedStatus').textContent=check.beyond?'⚠ 超出列印範圍':printerTitle();$('bedStatus').style.color=check.beyond?'#d96d55':'';if(!$('printerModal').classList.contains('hidden')){const box=$('printerCheck');box.textContent=(check.ok?'✓ ':'⚠ ')+check.text;box.classList.toggle('model-warning',!check.ok);}}
 function refreshLayers(){const el=$('layerList');$('modelCount').textContent=`(${root.children.length})`;el.replaceChildren();if(!root.children.length){el.innerHTML='<div class="layer-empty">還沒有模型，點選右上角「新增模型」開始吧。</div>';return;}for(const m of root.children){const row=document.createElement('div');row.className='layer'+(selected===m?' active':'');row.innerHTML=`<span class="layer-icon">${svgIcon('cube')}</span><span class="layer-text"></span><button class="layer-eye" title="切換顯示">${svgIcon(m.visible?'eye':'hide')}</button>`;row.querySelector('.layer-text').textContent=m.name||'未命名模型';row.addEventListener('click',()=>{select(m);mobileClose()});row.querySelector('button').addEventListener('click',e=>{e.stopPropagation();pushUndo();m.visible=!m.visible;changed()});el.appendChild(row);}}
 function select(obj){selected=obj;transform.detach();if(obj){if(activeTool!=='orbit'){transform.attach(obj);transform.setMode(activeTool);} }refreshLayers();refreshInspector(true);updateSceneInfo();}
 function refreshInspector(force){const m=activeModel();$('noSelect').classList.toggle('hidden',!!m);$('inspectorContent').classList.toggle('hidden',!m);if(!m)return;const sz=dims(m);const map={sizeX:sz.x,sizeY:sz.y,sizeZ:sz.z,posX:m.position.x,posY:m.position.y,posZ:m.position.z,rotX:THREE.MathUtils.radToDeg(m.rotation.x),rotY:THREE.MathUtils.radToDeg(m.rotation.y),rotZ:THREE.MathUtils.radToDeg(m.rotation.z)};for(const [id,v] of Object.entries(map)){const e=$(id);if(document.activeElement!==e||force)e.value=nice(v)}if(document.activeElement!==$('modelName')||force)$('modelName').value=m.name||'未命名模型';$('modelKind').textContent=`${allMeshes(m).length} 個網格 · 目前已選取`;
@@ -547,9 +554,105 @@ function placeOnPlate(){const m=activeModel();if(!m)return;pushUndo();const b=bb
 function removeSelected(){const m=activeModel();if(!m)return;pushUndo();root.remove(m);select(null);changed();notify('已移除模型')}
 function duplicateSelected(){const m=activeModel();if(!m)return;pushUndo();const copy=m.clone(true);copy.name=(m.name||'模型')+' 副本';copy.userData={...m.userData,editorId:'m'+Math.random().toString(36).slice(2,10)};copy.position.x+=15;root.add(copy);select(copy);changed();notify('已複製模型')}
 function applyInspector(id,value){const m=activeModel();if(!m)return;const n=Number(value);if(!Number.isFinite(n))return;if(id.startsWith('size')){if(n<=.01||n>9999)return notify('尺寸需介於 0.01～9999 mm');const axis={sizeX:'x',sizeY:'y',sizeZ:'z'}[id];const cur=dims(m)[axis];if(cur<.000001)return notify('此模型在該方向沒有可縮放的厚度');pushUndo();m.scale[axis]*=n/cur;}else if(id.startsWith('pos')){pushUndo();m.position[id.slice(-1).toLowerCase()]=n;}else if(id.startsWith('rot')){pushUndo();m.rotation[id.slice(-1).toLowerCase()]=THREE.MathUtils.degToRad(n);}else{return;}changed();}
+function findStudioProject(scene){
+ const isProject=o=>o.userData?.studioProject===true||[o.userData?.name,o.name].some(n=>typeof n==='string'&&n.replace(/[ _]+/g,' ')==='3D Studio 工作專案');
+ return isProject(scene)?scene:scene.children.find(isProject);
+}
+function restoreStudioPart(m){if(typeof m.userData?.name==='string'&&m.userData.name)m.name=m.userData.name;return m;}
 function alignModel(obj,orientYup=false){const wrapper=new THREE.Group();wrapper.name=obj.name||'匯入模型';idOf(wrapper);obj.name=obj.name||'模型內容';if(orientYup)obj.rotation.x+=Math.PI/2;wrapper.add(obj);obj.updateWorldMatrix(true,true);const b=new THREE.Box3().setFromObject(obj);if(!b.isEmpty()){const c=b.getCenter(new THREE.Vector3());obj.position.x-=c.x;obj.position.y-=c.y;obj.position.z-=b.min.z;}wrapper.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;if(!m.material)m.material=new THREE.MeshStandardMaterial({color:MODEL_COLOR,roughness:.52,side:THREE.DoubleSide})}});return wrapper;}
-async function importFiles(files){if(!files.length)return;setBusy(true,'正在載入 3D 模型…');let ok=0,fail=[];try{for(const file of files){try{if(file.size>MAX_FILE_MB*1024*1024)throw new Error(`單檔限制 ${MAX_FILE_MB} MB`);const ext=file.name.split('.').pop().toLowerCase();let m=null;const data=await file.arrayBuffer();if(ext==='stl'){if(data.byteLength<24)throw new Error('檔案太小或不是有效 STL');const geo=stlLoader.parse(data);if(!geo.getAttribute('position')?.count)throw new Error('STL 沒有可讀取的三角形');geo.computeVertexNormals();m=alignModel(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:MODEL_COLOR,roughness:.48,side:THREE.DoubleSide})));}else if(ext==='obj'){m=alignModel(objLoader.parse(new TextDecoder().decode(data)));}else if(ext==='3mf'){m=alignModel(threeMFLoader.parse(data));}else if(ext==='glb'){const result=await gltfLoader.parseAsync(data,'');let project=result.scene.name==='3D Studio 工作專案'?result.scene:result.scene.children.find(c=>c.name==='3D Studio 工作專案');if(project){if(project.userData?.printerOptions)profileSet(project.userData.printerOptions);const models=[...project.children];if(!models.length)throw new Error('備份專案中沒有模型');for(const sub of models){pushUndo();project.remove(sub);idOf(sub);root.add(sub);select(sub);ok++;}continue;}m=alignModel(result.scene,true);}else if(ext==='svg'){const svg=svgLoader.parse(new TextDecoder().decode(data));let group=new THREE.Group();for(const path of svg.paths){for(const shape of SVGLoader.createShapes(path)){const geo=new THREE.ExtrudeGeometry(shape,{depth:8,steps:1,bevelEnabled:false,curveSegments:12});geo.scale(.35,-.35,1);group.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:MODEL_COLOR,roughness:.48,side:THREE.DoubleSide})));}}if(!group.children.length)throw new Error('SVG 沒有可轉成立體的封閉形狀');m=alignModel(group);}else throw new Error('目前支援 STL、OBJ、GLB、3MF 與 SVG');m.name=file.name.replace(/\.[^/.]+$/,'');pushUndo();root.add(m);select(m);ok++;}catch(e){console.error('import',file.name,e);fail.push(`${file.name}：${e.message||e}`)}}if(ok)changed();if(fail.length){const msg=`匯入 ${ok} 個；${fail.slice(0,2).join('；')}`;notify(msg);if(!ok)alert('無法匯入模型：\n'+fail.join('\n')+'\n\n請確認檔案為有效 STL／OBJ／GLB／3MF／SVG，並非 ZIP 或切片 G-code。')}else notify(`成功匯入 ${ok} 個模型`)}finally{setBusy(false);$('fileInput').value='';}}
+async function importFiles(files){if(!files.length)return;setBusy(true,'正在載入 3D 模型…');let ok=0,fail=[];try{for(const file of files){try{if(file.size>MAX_FILE_MB*1024*1024)throw new Error(`單檔限制 ${MAX_FILE_MB} MB`);const ext=file.name.split('.').pop().toLowerCase();let m=null;const data=await file.arrayBuffer();if(ext==='stl'){if(data.byteLength<24)throw new Error('檔案太小或不是有效 STL');const geo=stlLoader.parse(data);if(!geo.getAttribute('position')?.count)throw new Error('STL 沒有可讀取的三角形');geo.computeVertexNormals();m=alignModel(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:MODEL_COLOR,roughness:.48,side:THREE.DoubleSide})));}else if(ext==='obj'){m=alignModel(objLoader.parse(new TextDecoder().decode(data)));}else if(ext==='3mf'){const parts=load3MFModels(data,file.name.replace(/\.3mf$/i,''));pushUndo();for(const part of parts)root.add(part);select(parts.at(-1));ok+=parts.length;continue;}else if(ext==='glb'){const result=await gltfLoader.parseAsync(data,'');const project=findStudioProject(result.scene);if(project){if(project.userData?.printerOptions)profileSet(project.userData.printerOptions);const models=[...project.children];if(!models.length)throw new Error('備份專案中沒有模型');for(const sub of models){pushUndo();project.remove(sub);restoreStudioPart(sub);idOf(sub);root.add(sub);select(sub);ok++;}continue;}m=alignModel(result.scene,true);}else if(ext==='svg'){const svg=svgLoader.parse(new TextDecoder().decode(data));let group=new THREE.Group();for(const path of svg.paths){for(const shape of SVGLoader.createShapes(path)){const geo=new THREE.ExtrudeGeometry(shape,{depth:8,steps:1,bevelEnabled:false,curveSegments:12});geo.scale(.35,-.35,1);group.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:MODEL_COLOR,roughness:.48,side:THREE.DoubleSide})));}}if(!group.children.length)throw new Error('SVG 沒有可轉成立體的封閉形狀');m=alignModel(group);}else throw new Error('目前支援 STL、OBJ、GLB、3MF 與 SVG');m.name=file.name.replace(/\.[^/.]+$/,'');pushUndo();root.add(m);select(m);ok++;}catch(e){console.error('import',file.name,e);fail.push(`${file.name}：${e.message||e}`)}}if(ok)changed();if(fail.length){const msg=`匯入 ${ok} 個；${fail.slice(0,2).join('；')}`;notify(msg);if(!ok)alert('無法匯入模型：\n'+fail.join('\n')+'\n\n請確認檔案為有效 STL／OBJ／GLB／3MF／SVG，並非 ZIP 或切片 G-code。')}else notify(`成功匯入 ${ok} 個模型`)}finally{setBusy(false);$('fileInput').value='';}}
 function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+// 3MF Core geometry only: individual build items remain editable, while components stay grouped.
+const mfNamespace='http://schemas.microsoft.com/3dmanufacturing/core/2015/02';
+function load3MFModels(data,filename) {
+ let expanded=0,entries=0;
+ const files=unzipSync(new Uint8Array(data),{filter(entry){
+  expanded+=entry.originalSize;
+  if(++entries>1500||expanded>160*1024*1024)throw new Error('3MF 解壓後太大，請先在切片軟體簡化或分檔');
+  return entry.name==='_rels/.rels'||entry.name.toLowerCase().endsWith('.model');
+ }});
+ const decode=bytes=>new DOMParser().parseFromString(strFromU8(bytes),'application/xml');
+ const rel=files['_rels/.rels'];
+ if(!rel)throw new Error('3MF 缺少零件索引');
+ const modelRel=[...decode(rel).getElementsByTagNameNS('*','Relationship')].find(e=>e.getAttribute('Type')?.endsWith('/3dmodel'));
+ const target=modelRel?.getAttribute('Target')?.replace(/^\//,'');
+ if(!target||!files[target])throw new Error('找不到 3MF 模型內容');
+ const xml=decode(files[target]);
+ if(xml.documentElement.localName!=='model'||xml.querySelector('parsererror'))throw new Error('3MF 模型格式不完整');
+ const unit=xml.documentElement.getAttribute('unit')||'millimeter';
+ const k=new Map([['micron',0.001],['millimeter',1],['centimeter',10],['meter',1000],['inch',25.4],['foot',304.8]]).get(unit);
+ if(!k)throw new Error('無法辨識 3MF 的長度單位');
+ const parsed=threeMFLoader.parse(data);
+ const children=[...parsed.children];
+ if(!children.length)throw new Error('3MF 沒有可編輯的建置物件');
+ const common=new THREE.Box3().setFromObject(parsed);
+ if(common.isEmpty()||[...common.min.toArray(),...common.max.toArray()].some(x=>!Number.isFinite(x)))throw new Error('3MF 尺寸無效');
+ const shift=common.getCenter(new THREE.Vector3());shift.z=common.min.z;shift.multiplyScalar(k);
+ return children.map((child,i)=>{
+  parsed.remove(child);
+  const name=child.name||(children.length===1?filename:filename+' · '+(i+1));
+  // Root is each editable layer. Uniform unit scaling precedes each object's imported transform.
+  const model=new THREE.Group(), units=new THREE.Group();
+  model.name=name;idOf(model);
+  child.updateWorldMatrix(true,true);
+  const pivot=new THREE.Box3().setFromObject(child).getCenter(new THREE.Vector3()).multiplyScalar(k);
+  model.position.copy(pivot).sub(shift);
+  units.scale.setScalar(k);units.position.copy(pivot).negate();units.add(child);model.add(units);
+  model.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;}});
+  return model;
+ });
+}
+const xmlSafe=value=>String(value??'模型').replace(/[\u0000-\u001f]/g,' ').slice(0,180).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
+function encode3MF(models){
+ const vertsTag=(x,y,z)=>'<vertex x="'+x+'" y="'+y+'" z="'+z+'"/>';
+ const triTag=(a,b,c)=>'<triangle v1="'+a+'" v2="'+b+'" v3="'+c+'"/>';
+ let total=0;
+ const resources=models.map((o,i)=>{
+  o.updateWorldMatrix(true,true);
+  const verts=[], triangles=[], vertexMap=new Map();
+  const v=new THREE.Vector3();
+  const n=x=>Math.round(x*100000)/100000;
+  o.traverseVisible(mesh=>{
+   if(!mesh.isMesh)return;
+   const a=mesh.geometry?.getAttribute('position'),idx=mesh.geometry?.index;
+   if(!a)return;
+   const count=idx?idx.count:a.count;
+   total+=Math.floor(count/3);
+   if(total>600000)throw new Error('此次匯出超過 60 萬三角面，請分次匯出');
+   const inverted=mesh.matrixWorld.determinant()<0;
+   const vertex=j=>{
+    v.fromBufferAttribute(a,idx?idx.getX(j):j).applyMatrix4(mesh.matrixWorld);
+    const x=n(v.x+printer.x/2),y=n(v.y+printer.y/2),z=n(v.z);
+    if(![x,y,z].every(Number.isFinite))throw new Error('模型含無效座標');
+    const key=x+','+y+','+z;
+    if(!vertexMap.has(key)){vertexMap.set(key,verts.length);verts.push(vertsTag(x,y,z));}
+    return vertexMap.get(key);
+   };
+   for(let j=0;j+2<count;j+=3){
+    const p=vertex(j),q=vertex(j+1),r=vertex(j+2);
+    if(p!==q&&p!==r&&q!==r)triangles.push(inverted?triTag(p,r,q):triTag(p,q,r));
+   }
+  });
+  if(!triangles.length)throw new Error('「'+o.name+'」沒有可匯出的網格');
+  return '<object id="'+(i+1)+'" name="'+xmlSafe(o.name)+'" type="model"><mesh><vertices>'+verts.join('')+'</vertices><triangles>'+triangles.join('')+'</triangles></mesh></object>';
+ }).join('');
+ const build=models.map((_,i)=>'<item objectid="'+(i+1)+'"/>').join('');
+ return zipSync({
+  '[Content_Types].xml':strToU8('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'),
+  '_rels/.rels':strToU8('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" Target="/3D/3dmodel.model"/></Relationships>'),
+  '3D/3dmodel.model':strToU8('<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xmlns="'+mfNamespace+'"><resources>'+resources+'</resources><build>'+build+'</build></model>')
+ },{level:3});
+}
+function export3MF(){
+ const models=root.children.filter(o=>o.visible);
+ if(!models.length)return notify('請先顯示至少一個模型');
+ const b=new THREE.Box3();models.forEach(m=>b.union(bbox(m)));
+ const outside=b.min.x < -printer.x/2-.01||b.max.x > printer.x/2+.01||b.min.y < -printer.y/2-.01||b.max.y > printer.y/2+.01||b.min.z < -.05||b.max.z > printer.z+.01;
+ if(outside&&!confirm('有模型超出目前列印範圍。仍要匯出 3MF 嗎？'))return;
+ try{download(new Blob([encode3MF(models)],{type:'model/3mf'}),'3D-Studio-分件模型.3mf');notify('已匯出 '+models.length+' 個獨立物件；請在切片軟體設定耗材及分盤');}
+ catch(e){notify('3MF 匯出失敗：'+e.message);}
+}
+
 function exportSTL(selectionOnly=false){
  const models=selectionOnly?[activeModel()].filter(Boolean):root.children.filter(m=>m.visible);
  if(!models.length)return notify(selectionOnly?'請先選取要匯出的零件':'請先建立模型，或顯示至少一個模型');
@@ -567,9 +670,9 @@ function exportSTL(selectionOnly=false){
 }
 async function exportGLB(){if(!root.children.length)return notify('請先建立模型');setBusy(true,'正在打包可再次編輯的 GLB 專案…');try{root.userData.printerOptions={...printer};const glb=await gltfExporter.parseAsync(root,{binary:true,onlyVisible:false,maxTextureSize:2048});download(new Blob([glb],{type:'model/gltf-binary'}),'3D-Studio-專案備份.glb');notify('GLB 備份已下載；可在其他裝置重新匯入')}catch(e){console.error(e);notify('GLB 備份失敗：'+e.message)}finally{setBusy(false)}}
 function screenshot(){renderer.render(scene,camera);renderer.domElement.toBlob(b=>b?download(b,'3D-Studio-預覽.png'):notify('預覽圖片無法輸出'),'image/png')}
-function view(kind){camera.up.set(0,0,1);let pos;const target=selected?bbox(selected).getCenter(new THREE.Vector3()):new THREE.Vector3(0,0,30);const dist=350;switch(kind){case'top':camera.up.set(0,1,0);pos=new THREE.Vector3(target.x,target.y,dist+target.z);break;case'front':pos=new THREE.Vector3(target.x,target.y-dist,target.z+40);break;case'right':pos=new THREE.Vector3(target.x+dist,target.y,target.z+40);break;default:pos=new THREE.Vector3(target.x+300,target.y-350,target.z+225)}camera.position.copy(pos);orbit.target.copy(target);orbit.update();}
-function frame(){camera.up.set(0,0,1);const b=selected?bbox(selected):new THREE.Box3().setFromObject(root);if(b.isEmpty())return view('iso');const size=b.getSize(new THREE.Vector3());const center=b.getCenter(new THREE.Vector3());const dist=Math.max(145,Math.max(size.x,size.y,size.z)*2.5);camera.position.copy(center.clone().add(new THREE.Vector3(dist,-dist,dist*.78)));orbit.target.copy(center);orbit.update();}
-function clearMeasurement(){
+function view(kind){requestDraw();camera.up.set(0,0,1);let pos;const target=selected?bbox(selected).getCenter(new THREE.Vector3()):new THREE.Vector3(0,0,30);const dist=350;switch(kind){case'top':camera.up.set(0,1,0);pos=new THREE.Vector3(target.x,target.y,dist+target.z);break;case'front':pos=new THREE.Vector3(target.x,target.y-dist,target.z+40);break;case'right':pos=new THREE.Vector3(target.x+dist,target.y,target.z+40);break;default:pos=new THREE.Vector3(target.x+300,target.y-350,target.z+225)}camera.position.copy(pos);orbit.target.copy(target);orbit.update();}
+function frame(){requestDraw();camera.up.set(0,0,1);const b=selected?bbox(selected):new THREE.Box3().setFromObject(root);if(b.isEmpty())return view('iso');const size=b.getSize(new THREE.Vector3());const center=b.getCenter(new THREE.Vector3());const dist=Math.max(145,Math.max(size.x,size.y,size.z)*2.5);camera.position.copy(center.clone().add(new THREE.Vector3(dist,-dist,dist*.78)));orbit.target.copy(center);orbit.update();}
+function clearMeasurement(){requestDraw();
  measurementPoints=[];
  for(const obj of [...measurementGraphics.children]){measurementGraphics.remove(obj);obj.geometry?.dispose();if(Array.isArray(obj.material))obj.material.forEach(m=>m.dispose());else obj.material?.dispose();}
  $('measureDistance').textContent='點選模型上的第一個位置';
@@ -583,7 +686,7 @@ function startMeasurement(){
  $('measureHud').classList.remove('hidden');$('measureBtn').classList.add('active');$('measureBtn').setAttribute('aria-pressed','true');mobileClose();hideMenu();
  notify('量測模式：請依序點選模型表面的兩個位置');
 }
-function addMeasurementPoint(point){
+function addMeasurementPoint(point){requestDraw();
  if(measurementPoints.length===2)clearMeasurement();
  const p=point.clone();measurementPoints.push(p);
  const radius=Math.max(1.1,Math.min(printer.x,printer.y)/140);
@@ -603,7 +706,7 @@ function db(){if(dbPromise)return dbPromise;dbPromise=new Promise((resolve,rejec
 async function dbGet(){const d=await db();return await new Promise((resolve,reject)=>{const req=d.transaction('projects','readonly').objectStore('projects').get('default');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});}
 async function dbPut(payload){const d=await db();return await new Promise((resolve,reject)=>{const tx=d.transaction('projects','readwrite');tx.objectStore('projects').put(payload,'default');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});}
 async function saveProject(){clearTimeout(autosaveTimer);if(isSaving){saveAgain=true;return}if(initializing)return;isSaving=true;$('saveStatus').textContent='正在儲存…';try{root.userData.printerOptions={...printer};const data=root.children.length?await gltfExporter.parseAsync(root,{binary:true,onlyVisible:false,maxTextureSize:1024}):null;await dbPut({glb:data,printer:{...printer},ts:Date.now()});$('saveStatus').textContent='已儲存在此裝置';}catch(e){console.warn(e);$('saveStatus').textContent='本機儲存未成功';notify('自動儲存失敗，請透過「備份設計專案」匯出 GLB')}finally{isSaving=false;if(saveAgain){saveAgain=false;saveProject()}}}
-async function initProject(){setBusy(true,'正在啟動 3D 工作室…');try{const saved=await dbGet();if(saved?.printer)profileSet(saved.printer);if(saved&&saved.glb){const parsed=await gltfLoader.parseAsync(saved.glb,'');let children=[...parsed.scene.children];if(parsed.scene.name==='3D Studio 工作專案')children=[...parsed.scene.children];else if(children.length===1&&children[0].name==='3D Studio 工作專案')children=[...children[0].children];const meta=parsed.scene.userData?.printerOptions||parsed.scene.children.find(c=>c.userData?.printerOptions)?.userData?.printerOptions;if(!saved?.printer&&meta)profileSet(meta);for(const m of children){root.add(m);idOf(m);}select(root.children[0]||null);$('saveStatus').textContent='已載入此裝置的設計';notify('已載入上次編輯的專案');}else if(!saved){const sample=makeBasic('rounded');sample.name='示範 · 圓角底座';root.add(sample);select(sample);$('saveStatus').textContent='示範模型 · 尚未儲存';}else{$('saveStatus').textContent='空白專案 · 已載入';}}catch(e){console.warn('local load failed',e);const sample=makeBasic('rounded');sample.name='示範 · 圓角底座';root.add(sample);select(sample);notify('無法讀取本機紀錄，已使用示範模型')}finally{initializing=false;updateAll();setBusy(false);resize()}}
+async function initProject(){setBusy(true,'正在啟動 3D 工作室…');try{const saved=await dbGet();if(saved?.printer)profileSet(saved.printer);if(saved&&saved.glb){const parsed=await gltfLoader.parseAsync(saved.glb,'');const project=findStudioProject(parsed.scene);const children=[...(project||parsed.scene).children];const meta=project?.userData?.printerOptions||parsed.scene.userData?.printerOptions;if(!saved?.printer&&meta)profileSet(meta);for(const m of children){if(project)restoreStudioPart(m);root.add(m);idOf(m);}select(root.children[0]||null);$('saveStatus').textContent='已載入此裝置的設計';notify('已載入上次編輯的專案');}else if(!saved){const sample=makeBasic('rounded');sample.name='示範 · 圓角底座';root.add(sample);select(sample);$('saveStatus').textContent='示範模型 · 尚未儲存';}else{$('saveStatus').textContent='空白專案 · 已載入';}}catch(e){console.warn('local load failed',e);const sample=makeBasic('rounded');sample.name='示範 · 圓角底座';root.add(sample);select(sample);notify('無法讀取本機紀錄，已使用示範模型')}finally{initializing=false;updateAll();setBusy(false);resize()}}
 // Touch pen / mouse sketch to an extruded editable 3D mesh
 const sketchCanvas=$('sketchCanvas'),sketchCtx=sketchCanvas.getContext('2d');let points=[],drawing=false;
 function drawSketch(){sketchCtx.clearRect(0,0,700,380);if(points.length<2)return;sketchCtx.strokeStyle='#2569e8';sketchCtx.lineWidth=4;sketchCtx.lineCap='round';sketchCtx.lineJoin='round';sketchCtx.beginPath();sketchCtx.moveTo(points[0].x,points[0].y);for(let i=1;i<points.length;i++)sketchCtx.lineTo(points[i].x,points[i].y);sketchCtx.stroke();if(points.length>=3){sketchCtx.beginPath();sketchCtx.strokeStyle='#85aafd';sketchCtx.setLineDash([7,7]);sketchCtx.moveTo(points.at(-1).x,points.at(-1).y);sketchCtx.lineTo(points[0].x,points[0].y);sketchCtx.stroke();sketchCtx.setLineDash([])}}
@@ -930,11 +1033,11 @@ $('modelName').addEventListener('change',e=>{if(!activeModel())return;pushUndo()
 for(const id of ['sizeX','sizeY','sizeZ','posX','posY','posZ','rotX','rotY','rotZ'])$(id).addEventListener('change',e=>applyInspector(id,e.target.value));
 $('colors').addEventListener('click',e=>{const btn=e.target.closest('[data-color]');if(btn)setColor(btn.dataset.color)});$('customColor').addEventListener('change',e=>setColor(e.target.value));
 $('moreBtn').onclick=e=>{e.stopPropagation();$('moreMenu').classList.toggle('hidden')};
-document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'mirror':openMirror();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.5.0\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
+document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.5.0\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
 document.addEventListener('click',e=>{if(!e.target.closest('#moreBtn')&&!e.target.closest('#moreMenu'))hideMenu()});
 document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-side]').forEach(x=>x.classList.toggle('selected',x===b));const a=b.dataset.side;if(a==='sketch')$('sketchBtn').click();else if(a==='text')openText();else if(a==='import')$('fileInput').click();else if(a==='printer')openPrinter();else if(a==='advanced')showAdvanced();else if(a==='arrange')showArrange();else if(a==='measure')startMeasurement();else mobileClose()});
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$('frameBtn').onclick=frame;$('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));$('gridBtn').onclick=()=>{grid.visible=!grid.visible;notify(grid.visible?'已顯示平台網格':'已隱藏平台網格')};
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));$('gridBtn').onclick=()=>{grid.visible=!grid.visible;requestDraw();notify(grid.visible?'已顯示平台網格':'已隱藏平台網格')};
 for(const modal of ['sketchModal','shapeModal','printerModal','advancedModal','arrangeModal','textModal','mirrorModal'])$(modal).addEventListener('click',e=>{if(e.target===$(modal))$(modal).classList.add('hidden')});
 stage.addEventListener('pointerdown',e=>{downAt={x:e.clientX,y:e.clientY,t:Date.now()}});
 stage.addEventListener('pointerup',e=>{
