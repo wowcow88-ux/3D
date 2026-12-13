@@ -109,6 +109,23 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #stage canvas{touch-action:none}
 #touchHelp{display:none;position:absolute;z-index:3;left:50%;bottom:79px;transform:translateX(-50%);width:max-content;max-width:93%;padding:4px 8px;border-radius:8px;background:#fffef5e8;color:#254168;font-size:11px;pointer-events:none;text-align:center}
 @media(pointer:coarse){#touchHelp{display:block} .stage-badges{bottom:109px}}
+.color-quick{display:flex;align-items:center;gap:6px}
+#colorQuick{pointer-events:auto;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:5px 10px;background:white;color:#164991;border:1px solid #b4ccef;border-radius:20px;font-size:12px;font-weight:750}
+#colorQuick[hidden]{display:none}.color-quick #selectedBadge{max-width:min(270px,55vw)}
+.palette-dot{background:var(--obj-color,#d9e6ff);display:inline-block;width:13px;height:13px;border:1px solid #64748b;border-radius:50%;flex:none}
+#colorDialog{position:fixed;inset:auto 18px 20px auto;margin:0;width:min(390px,calc(100vw - 36px));max-height:calc(100dvh - 36px);overflow:auto;padding:17px;border:1px solid #dfe6f0;border-radius:21px;box-shadow:0 10px 44px #203a5d33;color:var(--ink);background:white}
+#colorDialog::backdrop{background:#0e234516}
+.palette-head,.palette-end,.palette-custom{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#colorObject{font-size:12px;color:#4b617d;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-top:4px}
+.palette-grid{margin:14px 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.palette-grid button{width:100%;height:40px;min-width:0;border:1px solid #8a97a8;border-radius:9px}
+.palette-grid button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px white,0 0 0 2px #135ecb}
+.palette-custom{justify-content:start;margin-bottom:12px}.palette-custom label{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:650}
+#customColor{width:42px;height:38px;border:1px solid #c8d2df;border-radius:8px;background:white;padding:3px;cursor:pointer}
+#colorHex{width:86px;min-width:0;padding:8px 5px;border-radius:8px;border:1px solid #c8d2df;font-size:16px}
+.palette-end small{color:#455970;font-size:12px;line-height:1.5}.palette-end button{white-space:nowrap}.palette-end .pill,.palette-custom .pill,.palette-head .pill{padding:8px 10px}
+#colorError{font-size:12px;color:#a12d24;margin-bottom:0}
+@media(max-width:490px){#colorDialog{inset:auto 10px max(10px,env(safe-area-inset-bottom)) 10px;width:auto}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.173.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.173.0/examples/jsm/","three-bvh-csg":"https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.17/build/index.module.js","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"}}</script>
 </head>
@@ -193,7 +210,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="import-note">iPhone／Android：點「匯入模型」→「選擇檔案」→「瀏覽」，可選 STL。若檔案灰色，先複製到裝置內的「下載項目」。</div><div class="side-caption" style="margin-top:27px">我的模型 <span id="modelCount" style="font-weight:500">(0)</span></div>
     <div id="layerList" class="layers"><div class="layer-empty">尚未加入模型</div></div>
     <div class="side-box"><div class="soft-tag"><svg class="i small"><use href="#ic-check"/></svg> 免費 · 本機優先</div><p>模型自動儲存在此裝置瀏覽器。換手機或平板時，請先匯出 GLB 備份，再到另一台裝置匯入。GLB 會附帶機型資訊；也可另外下載 JSON 設定備忘。</p><button id="backupBtn" class="pill sm light" style="width:100%"><svg class="i small"><use href="#ic-download"/></svg> 備份設計專案</button></div>
-    <div class="side-footer">3D Studio · v0.6.2<br>支援多品牌列印平台與模型匯出<br>開源 Three.js · 無會員與雲端上傳</div>
+    <div class="side-footer">3D Studio · v0.6.3<br>支援多品牌列印平台與模型匯出<br>開源 Three.js · 無會員與雲端上傳</div>
   </nav>
   <main class="workspace" id="workspace">
     <div id="stage" aria-label="可操作的三維建模畫布"><svg id="selectionFrame" aria-hidden="true"><path id="selectionHalo"/><path id="selectionInk"/></svg></div>
@@ -206,7 +223,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <div class="measure-detail" id="measureDetail">請點擊模型表面兩個位置；距離以 mm 顯示，僅為幾何測量，不是尺寸公差檢測。</div>
       <button id="measureAgain" class="pill sm light hidden" type="button">重新測量</button>
     </div>
-    <div class="stage-badges"><div id="selectedBadge" class="mini-badge" role="status" aria-live="polite" hidden></div><div class="mini-badge"><strong id="bedStatus">列印平台</strong> · <span id="bedSize">256 × 256 × 256 mm</span></div><div id="sceneInfo" class="mini-badge">等待模型載入…</div></div>
+    <div class="stage-badges"><div class="color-quick"><div id="selectedBadge" class="mini-badge" role="status" aria-live="polite" hidden></div><button type="button" id="colorQuick" aria-haspopup="dialog" hidden><span class="palette-dot"></span>色盤</button></div><div class="mini-badge"><strong id="bedStatus">列印平台</strong> · <span id="bedSize">256 × 256 × 256 mm</span></div><div id="sceneInfo" class="mini-badge">等待模型載入…</div></div>
     <div id="touchHelp" aria-hidden="true"></div><div class="tool-dock" aria-label="編輯工具列"><button class="tool active" data-tool="orbit" title="自由旋轉視角"><svg class="i"><use href="#ic-orbit"/></svg></button><button class="tool" data-tool="translate" title="移動模型"><svg class="i"><use href="#ic-move"/></svg></button><button class="tool" data-tool="rotate" title="旋轉模型"><svg class="i"><use href="#ic-rotate"/></svg></button><button class="tool" data-tool="scale" title="縮放模型"><svg class="i"><use href="#ic-scale"/></svg></button><button class="tool" id="measureBtn" title="量測兩點表面距離" aria-label="量測兩點表面距離" aria-pressed="false"><svg class="i"><use href="#ic-ruler"/></svg></button><span class="tool-divider"></span><button class="tool" id="frameBtn" title="聚焦模型"><svg class="i"><use href="#ic-home"/></svg></button><button class="tool" id="undoBtn" title="復原"><svg class="i"><use href="#ic-undo"/></svg></button><button class="tool" id="redoBtn" title="重做"><svg class="i"><use href="#ic-redo"/></svg></button></div>
     <div id="mobileScrim" class="mobile-scrim"></div>
     <div class="floating-mobile"><button id="mobileSketch" class="icon-btn" title="畫圖"><svg class="i"><use href="#ic-pen"/></svg></button><button id="inspectorBtn" class="icon-btn" title="模型設定"><svg class="i"><use href="#ic-sliders"/></svg></button></div>
@@ -220,7 +237,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <div class="section"><div class="section-head"><h3>模型尺寸</h3><small>mm（公釐）</small></div><div class="triple-grid"><div class="field"><label class="axis-x">X · 寬</label><input id="sizeX" type="number" min="0.1" max="9999" step="0.1"/></div><div class="field"><label class="axis-y">Y · 深</label><input id="sizeY" type="number" min="0.1" max="9999" step="0.1"/></div><div class="field"><label class="axis-z">Z · 高</label><input id="sizeZ" type="number" min="0.1" max="9999" step="0.1"/></div></div><p class="dimension-note">輸入實際尺寸；旋轉模型後使用外框尺寸計算。多個零件會一起縮放。</p></div>
       <div class="section"><div class="section-head"><h3>移動位置</h3><small>mm</small></div><div class="triple-grid"><div class="field"><label class="axis-x">X</label><input id="posX" type="number" step="1"/></div><div class="field"><label class="axis-y">Y</label><input id="posY" type="number" step="1"/></div><div class="field"><label class="axis-z">Z</label><input id="posZ" type="number" step="1"/></div></div><p class="dimension-note">座標是模型的編輯原點；平台上表面高度為 Z = 0。</p></div>
       <div class="section"><div class="section-head"><h3>旋轉角度</h3><small>度（°）</small></div><div class="triple-grid"><div class="field"><label class="axis-x">X</label><input id="rotX" type="number" step="1"/></div><div class="field"><label class="axis-y">Y</label><input id="rotY" type="number" step="1"/></div><div class="field"><label class="axis-z">Z</label><input id="rotZ" type="number" step="1"/></div></div></div>
-      <div class="section"><div class="section-head"><h3>外觀顏色</h3><small>僅供編輯預覽</small></div><div class="color-row" id="colors"><button class="color-chip" data-color="#d9e6ff" style="background:#d9e6ff" title="珍珠藍"></button><button class="color-chip" data-color="#fafafa" style="background:#fafafa" title="珍珠白"></button><button class="color-chip" data-color="#c4c7cd" style="background:#c4c7cd" title="金屬灰"></button><button class="color-chip" data-color="#f3b8a8" style="background:#f3b8a8" title="玫瑰粉"></button><button class="color-chip" data-color="#b6d6c4" style="background:#b6d6c4" title="鼠尾草綠"></button><button class="color-chip" data-color="#303d51" style="background:#303d51" title="石墨黑"></button><input id="customColor" type="color" title="自訂顏色" value="#d9e6ff" style="width:30px;height:30px;border:0;background:transparent;padding:0;cursor:pointer"/></div><p class="dimension-note">STL 不保存顏色；如需多色列印，請在 Flash Studio 指定不同零件或噴頭。</p></div>
+      <div class="section"><div class="section-head"><h3>外觀顏色</h3><small>僅供編輯預覽</small></div><button type="button" class="pill light" id="colorOpen" aria-haspopup="dialog"><span class="palette-dot"></span>開啟色盤</button><p class="dimension-note">色盤只改外觀，不修改模型形狀。STL 和分件 3MF 不含顏色。</p></div>
       <div class="section" style="border:0"><div class="mini-actions"><button id="duplicateBtn" class="pill sm light"><svg class="i small"><use href="#ic-copy"/></svg> 複製</button><button id="placeBtn" class="pill sm light"><svg class="i small"><use href="#ic-grid"/></svg> 放到平台</button><button id="centerBtn" class="pill sm light"><svg class="i small"><use href="#ic-move"/></svg> 置中</button><button id="fitBtn" class="pill sm light"><svg class="i small"><use href="#ic-scale"/></svg> 適配平台</button><button id="arrangeBtn" class="pill sm light"><svg class="i small"><use href="#ic-align"/></svg> 對齊／排列</button><button id="exportSelectedBtn" class="pill sm light"><svg class="i small"><use href="#ic-download"/></svg> 匯出此零件</button><button id="mirrorBtn" class="pill sm light"><svg class="i small"><use href="#ic-scale"/></svg> 鏡像模型</button><button id="textBtn" class="pill sm light"><svg class="i small"><use href="#ic-pen"/></svg> 文字浮雕／凹刻</button><button id="resetRotationBtn" class="pill sm light"><svg class="i small"><use href="#ic-rotate"/></svg> 歸零角度</button><button id="deleteBtn" class="pill sm danger"><svg class="i small"><use href="#ic-trash"/></svg> 刪除</button></div></div>
     </div>
     <div class="section" style="padding-top:15px"><button id="advancedBtn" class="pill light advanced-entry"><span class="left"><svg class="i small"><use href="#ic-cube"/></svg>進階編輯</span><svg class="i small"><use href="#ic-chevron"/></svg></button><p class="advanced-muted">合併、挖孔、切割與網格檢查；不常用的工具集中在此。</p></div>
@@ -230,6 +247,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </div>
 </div>
 
+<dialog id="colorDialog" aria-labelledby="colorTitle"><header class="palette-head"><div><strong id="colorTitle">物件色盤</strong><div id="colorObject"></div></div><button type="button" class="pill light" id="colorClose" autofocus>完成</button></header>
+<div id="colors" class="palette-grid" aria-label="預設顏色"></div>
+<div class="palette-custom"><label for="customColor">自訂 <input id="customColor" type="color" value="#d9e6ff"></label><label for="colorHex" class="palette-hex"><span>色碼</span><input id="colorHex" type="text" spellcheck="false" autocapitalize="off" maxlength="7" value="#d9e6ff"></label><button type="button" class="pill light" id="colorApply">套用</button></div>
+<div class="palette-end"><small>保留模型的凹凸、貼圖與材質。多色物件以調色方式保留原有色塊差異。</small><button type="button" class="pill light" id="colorReset">恢復原色</button></div><p id="colorError" role="status" hidden></p></dialog>
 <div class="overlay hidden" id="sketchModal" role="dialog" aria-modal="true" aria-label="手繪立體造型"><div class="dialog"><div class="dialog-head"><div><div class="dialog-title">手繪變立體 <span style="font-size:12px;color:#8ca1c1;font-weight:500">Sketch → 3D</span></div><div class="dialog-sub">用觸控筆或滑鼠畫出一個封閉的外輪廓，系統會自動生成有厚度的 3D 模型。</div></div><button class="icon-btn" id="sketchClose"><svg class="i"><use href="#ic-x"/></svg></button></div><div class="sketch-wrap"><canvas id="sketchCanvas" width="700" height="380" aria-label="自由繪圖畫布"></canvas></div><div class="dialog-footer"><div class="field" style="width:145px"><label>拉伸厚度（mm）</label><input id="sketchDepth" type="number" value="8" min="1" max="200" step="1"/></div><div style="display:flex;gap:8px;align-items:center"><button id="sketchClear" class="pill light"><svg class="i small"><use href="#ic-trash"/></svg>清除</button><button id="sketchCreate" class="pill primary"><svg class="i small"><use href="#ic-check"/></svg>生成 3D 模型</button></div></div><p class="notice">適合名字牌、裝飾底座、外輪廓拉伸。不是自動將平面繪畫轉成完整雕塑；請避免線條自我交叉。</p></div></div>
 <div class="overlay hidden" id="shapeModal" role="dialog" aria-modal="true" aria-label="新增立體模型"><div class="dialog" style="max-width:490px"><div class="dialog-head"><div><div class="dialog-title">新增 3D 形狀</div><div class="dialog-sub">選一個基本形狀，開始自由組合自己的設計。</div></div><button class="icon-btn" id="shapeClose"><svg class="i"><use href="#ic-x"/></svg></button></div><div class="shape-picker" style="grid-template-columns:repeat(3,1fr)"><button class="shape-item" data-shape="rounded"><svg class="i large"><use href="#ic-cube"/></svg>圓角底座</button><button class="shape-item" data-shape="box"><svg class="i large"><use href="#ic-box"/></svg>方塊</button><button class="shape-item" data-shape="sphere"><svg class="i large"><use href="#ic-circle"/></svg>球體</button><button class="shape-item" data-shape="cylinder"><svg class="i large"><use href="#ic-cylinder"/></svg>圓柱</button><button class="shape-item" data-shape="cone"><svg class="i large"><use href="#ic-cone"/></svg>圓錐</button><button class="shape-item" data-shape="ring"><svg class="i large"><use href="#ic-ring"/></svg>圓環</button></div></div></div>
 <div class="overlay hidden" id="advancedModal" role="dialog" aria-modal="true" aria-label="進階模型編輯">
@@ -584,10 +605,83 @@ function updateSceneInfo(){syncSelectionFrame();requestDraw();const m=activeMode
 function refreshLayers(){const el=$('layerList');$('modelCount').textContent=`(${root.children.length})`;el.replaceChildren();if(!root.children.length){el.innerHTML='<div class="layer-empty">還沒有模型，點選右上角「新增模型」開始吧。</div>';return;}for(const m of root.children){const row=document.createElement('div');row.className='layer'+(selected===m?' active':'');row.innerHTML=`<span class="layer-icon">${svgIcon('cube')}</span><span class="layer-text"></span><button class="layer-eye" title="切換顯示">${svgIcon(m.visible?'eye':'hide')}</button>`;row.querySelector('.layer-text').textContent=m.name||'未命名模型';row.addEventListener('click',()=>{select(m);mobileClose()});row.querySelector('button').addEventListener('click',e=>{e.stopPropagation();pushUndo();m.visible=!m.visible;changed()});el.appendChild(row);}}
 function select(obj){if(obj!==selected)clearAuditMarks();selected=obj;transform.detach();if(obj){if(activeTool!=='orbit'){transform.attach(obj);transform.setMode(activeTool);} }refreshLayers();refreshInspector(true);updateSceneInfo();}
 function refreshInspector(force){const m=activeModel();$('noSelect').classList.toggle('hidden',!!m);$('inspectorContent').classList.toggle('hidden',!m);if(!m)return;const sz=dims(m);const map={sizeX:sz.x,sizeY:sz.y,sizeZ:sz.z,posX:m.position.x,posY:m.position.y,posZ:m.position.z,rotX:THREE.MathUtils.radToDeg(m.rotation.x),rotY:THREE.MathUtils.radToDeg(m.rotation.y),rotZ:THREE.MathUtils.radToDeg(m.rotation.z)};for(const [id,v] of Object.entries(map)){const e=$(id);if(document.activeElement!==e||force)e.value=nice(v)}if(document.activeElement!==$('modelName')||force)$('modelName').value=m.name||'未命名模型';$('modelKind').textContent=`${allMeshes(m).length} 個網格 · 目前已選取`;
-const mesh=allMeshes(m)[0];const hex=mesh?.material?.color ? '#'+mesh.material.color.getHexString():null;document.querySelectorAll('.color-chip').forEach(e=>e.classList.toggle('active',e.dataset.color===hex));}
+refreshPalette(m);}
 function setTool(t){if(measurementActive)stopMeasurement();activeTool=t;setCanvasMode();document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));transform.detach();if(t!=='orbit'&&selected){transform.attach(selected);transform.setMode(t)}notify(({orbit:'自由旋轉視角',translate:'拖曳移動模型',rotate:'拖曳旋轉模型',scale:'拖曳縮放模型'})[t]||t)}
-function assignMaterial(mesh,col){const old=mesh.material;const base=Array.isArray(old)?old[0]:old;let mat=base?.isMeshStandardMaterial?base.clone():new THREE.MeshStandardMaterial({roughness:.42,metalness:.03});mat.color.set(col);mat.map=null;mesh.material=mat;mesh.castShadow=true;mesh.receiveShadow=true;}
-function setColor(col){const m=activeModel();if(!m)return;pushUndo();allMeshes(m).forEach(mesh=>assignMaterial(mesh,col));$('customColor').value=col;changed();}
+const PALETTE_SWATCHES=[['白','#fafafa'],['銀灰','#c4c7cd'],['炭灰','#626b78'],['黑','#1b2029'],['霧藍','#d9e6ff'],['藍','#2864dc'],['粉','#f3b8c6'],['紅','#de3347'],['酒紅','#982b49'],['橘','#f17e2f'],['黃','#f6ce46'],['奶油','#f4e6bc'],['鼠尾草綠','#b6d6c4'],['綠','#269357'],['青綠','#1a9ca1'],['天空藍','#59b6e9'],['紫','#7849b6'],['藕紫','#c1a5e1']];
+const paletteKey='studioOriginalBaseColor';
+function paletteMaterials(m){
+ return [...new Set(allMeshes(m).flatMap(mesh=>Array.isArray(mesh.material)?mesh.material:[mesh.material]))].filter(mat=>mat?.color?.isColor);
+}
+function colorHexOf(m){
+ const mat=paletteMaterials(m)[0];
+ return m.userData.studioPaletteHex||(mat?'#'+mat.color.getHexString():'#d9e6ff');
+}
+function refreshPalette(m){
+ const hex=colorHexOf(m);
+ for(const id of ['colorQuick','colorOpen'])$(id).style.setProperty('--obj-color',hex);
+ const dialog=$('colorDialog');if(!dialog.open)return;
+ $('colorObject').textContent=m.name||'未命名模型';
+ $('customColor').value=hex;
+ if(document.activeElement!==$('colorHex'))$('colorHex').value=hex;
+ $('colorReset').disabled=!m.userData.studioPaletteHex;
+ for(const btn of $('colors').children)btn.setAttribute('aria-pressed',String(btn.dataset.color===hex));
+}
+function originalPaletteColor(mat){return new THREE.Color().fromArray(mat.userData[paletteKey]||mat.color.toArray());}
+function applyPaletteColor(hex){
+ const m=activeModel();if(!m)return;
+ const mats=paletteMaterials(m);if(!mats.length)return;
+ if((hex&&hex===m.userData.studioPaletteHex)||(!hex&&!m.userData.studioPaletteHex))return;
+ const target=hex?new THREE.Color(hex):null;
+ const different=new Set(mats.map(mat=>originalPaletteColor(mat).getHexString())).size>1;
+ const substitutions=new Map();
+ for(const mat of mats){
+  const original=originalPaletteColor(mat);
+  const next=mat.clone();
+  // Clone each material slot without replacing the material type, maps, geometry or UVs.
+  if(target){
+   next.userData[paletteKey]=original.toArray();
+   next.color.copy(different?original.clone().lerp(target,.62):target);
+  }else{
+   next.color.copy(original);delete next.userData[paletteKey];
+  }
+  substitutions.set(mat,next);
+ }
+ pushUndo();
+ for(const mesh of allMeshes(m)){
+  if(Array.isArray(mesh.material))mesh.material=mesh.material.map(mat=>substitutions.get(mat)||mat);
+  else if(substitutions.has(mesh.material))mesh.material=substitutions.get(mesh.material);
+ }
+ if(hex)m.userData.studioPaletteHex=hex;else delete m.userData.studioPaletteHex;
+ $('colorHex').value=colorHexOf(m);$('colorError').hidden=true;
+ changed();
+}
+function setupPalette(){
+ const dialog=$('colorDialog');
+ const open=()=>{
+  const m=activeModel();if(!m)return;
+  if(!paletteMaterials(m).length)return notify('此物件沒有可調整的顏色材質');
+  $('colorHex').value=colorHexOf(m);$('colorError').hidden=true;
+  if(!dialog.open)dialog.showModal();refreshPalette(m);
+ };
+ for(const id of ['colorQuick','colorOpen'])$(id).onclick=open;
+ $('colorClose').onclick=()=>dialog.close();
+ for(const [name,hex] of PALETTE_SWATCHES){
+  const b=document.createElement('button');b.type='button';b.title=name;b.dataset.color=hex;
+  b.setAttribute('aria-label',name);b.style.background=hex;
+  b.onclick=()=>applyPaletteColor(hex);$('colors').append(b);
+ }
+ $('customColor').addEventListener('change',e=>applyPaletteColor(e.target.value.toLowerCase()));
+ $('colorReset').onclick=()=>applyPaletteColor(null);
+ const submit=()=>{
+  const value=$('colorHex').value.trim();
+  if(!/^#?[0-9a-f]{6}$/i.test(value)){
+   $('colorError').textContent='請輸入六位色碼，例如 #36A9E1。';$('colorError').hidden=false;return;
+  }
+  $('colorError').hidden=true;applyPaletteColor('#'+value.replace(/^#/,'').toLowerCase());
+ };
+ $('colorApply').onclick=submit;
+ $('colorHex').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submit();}};
+}
 function makeBasic(type){const m=new THREE.Group();m.userData.kind=type;idOf(m);let geo,mesh;switch(type){case'rounded':{let w=88,d=64,r=10,h=22,b=1.5;const s=new THREE.Shape();s.moveTo(-w/2+r,-d/2);s.lineTo(w/2-r,-d/2);s.quadraticCurveTo(w/2,-d/2,w/2,-d/2+r);s.lineTo(w/2,d/2-r);s.quadraticCurveTo(w/2,d/2,w/2-r,d/2);s.lineTo(-w/2+r,d/2);s.quadraticCurveTo(-w/2,d/2,-w/2,d/2-r);s.lineTo(-w/2,-d/2+r);s.quadraticCurveTo(-w/2,-d/2,-w/2+r,-d/2);geo=new THREE.ExtrudeGeometry(s,{depth:h-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:3,curveSegments:10});geo.translate(0,0,b);m.name='圓角底座';break}
 case'box':geo=new THREE.BoxGeometry(55,55,45);geo.translate(0,0,22.5);m.name='立方體';break;
 case'sphere':geo=new THREE.SphereGeometry(31,48,32);geo.translate(0,0,31);m.name='球體';break;
@@ -1447,9 +1541,9 @@ $('printerProfile').addEventListener('change',e=>{const base=PRINTER_PROFILES.fi
 $('exportBtn').onclick=()=>exportSTL(false);$('backupBtn').onclick=exportGLB;$('duplicateBtn').onclick=duplicateSelected;$('placeBtn').onclick=placeOnPlate;$('centerBtn').onclick=centerSelected;$('fitBtn').onclick=fitSelected;$('resetRotationBtn').onclick=resetSelectedRotation;$('deleteBtn').onclick=removeSelected;
 $('modelName').addEventListener('change',e=>{if(!activeModel())return;pushUndo();selected.name=e.target.value.trim()||'未命名模型';changed()});
 for(const id of ['sizeX','sizeY','sizeZ','posX','posY','posZ','rotX','rotY','rotZ'])$(id).addEventListener('change',e=>applyInspector(id,e.target.value));
-$('colors').addEventListener('click',e=>{const btn=e.target.closest('[data-color]');if(btn)setColor(btn.dataset.color)});$('customColor').addEventListener('change',e=>setColor(e.target.value));
+setupPalette();
 $('moreBtn').onclick=e=>{e.stopPropagation();$('moreMenu').classList.toggle('hidden')};
-document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'fit-joint':openFitJoint();break;case'print-audit':openPrintAudit();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.6.2\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 長條插榫、SVG 凹刻／浮雕與列印前檢查\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
+document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'fit-joint':openFitJoint();break;case'print-audit':openPrintAudit();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.6.3\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 長條插榫、SVG 凹刻／浮雕與列印前檢查\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
 document.addEventListener('click',e=>{if(!e.target.closest('#moreBtn')&&!e.target.closest('#moreMenu'))hideMenu()});
 document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-side]').forEach(x=>x.classList.toggle('selected',x===b));const a=b.dataset.side;if(a==='sketch')$('sketchBtn').click();else if(a==='text')openText();else if(a==='import')$('fileInput').click();else if(a==='printer')openPrinter();else if(a==='advanced')showAdvanced();else if(a==='arrange')showArrange();else if(a==='measure')startMeasurement();else mobileClose()});
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$('frameBtn').onclick=frame;$('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
@@ -1464,6 +1558,7 @@ function syncSelectionFrame(){
  selectionWorld=m?.visible?bbox(m):null;
  if(selectionWorld?.isEmpty())selectionWorld=null;
  badge.hidden=!m;
+ $('colorQuick').hidden=!m;
  const title=m?'已選取：'+(m.name||'未命名模型')+(m.visible?'':'（已隱藏）'):'';
  if(badge.textContent!==title)badge.textContent=title;
 }
@@ -1665,7 +1760,7 @@ stage.addEventListener('pointerup',e=>{
 });
 
 stage.addEventListener('dragover',e=>{e.preventDefault()});stage.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files?.length)importFiles([...e.dataTransfer.files])});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){mobileClose();hideMenu();$('sketchModal').classList.add('hidden');$('shapeModal').classList.add('hidden');$('printerModal').classList.add('hidden');$('advancedModal').classList.add('hidden');$('arrangeModal').classList.add('hidden');$('textModal').classList.add('hidden');$('mirrorModal').classList.add('hidden');$('fitJointModal').classList.add('hidden');$('printAuditModal').classList.add('hidden');clearAuditMarks();stopMeasurement();return}const typing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);if(typing)return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();removeSelected()}if(e.key.toLowerCase()==='g'&&!e.ctrlKey&&!e.metaKey)setTool('translate');if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey)setTool('rotate');if(e.key.toLowerCase()==='s'&&!e.ctrlKey&&!e.metaKey)setTool('scale');});
+document.addEventListener('keydown',e=>{if($('colorDialog').open)return;if(e.key==='Escape'){mobileClose();hideMenu();$('sketchModal').classList.add('hidden');$('shapeModal').classList.add('hidden');$('printerModal').classList.add('hidden');$('advancedModal').classList.add('hidden');$('arrangeModal').classList.add('hidden');$('textModal').classList.add('hidden');$('mirrorModal').classList.add('hidden');$('fitJointModal').classList.add('hidden');$('printAuditModal').classList.add('hidden');clearAuditMarks();stopMeasurement();return}const typing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);if(typing)return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();removeSelected()}if(e.key.toLowerCase()==='g'&&!e.ctrlKey&&!e.metaKey)setTool('translate');if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey)setTool('rotate');if(e.key.toLowerCase()==='s'&&!e.ctrlKey&&!e.metaKey)setTool('scale');});
 if(window.innerWidth<=850){$('menuBtn').classList.remove('hidden');$('closeInspector').classList.remove('hidden')}
 window.addEventListener('resize',()=>{$('menuBtn').classList.toggle('hidden',window.innerWidth>850);$('closeInspector').classList.toggle('hidden',window.innerWidth>850);if(window.innerWidth>850)mobileClose()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&autosaveTimer)saveProject()});
