@@ -127,6 +127,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #colorError{font-size:12px;color:#a12d24;margin-bottom:0}
 @media(max-width:490px){#colorDialog{inset:auto 10px max(10px,env(safe-area-inset-bottom)) 10px;width:auto}}
 
+/* This switch affects the viewport only, not model materials or exports. */
+.detail-toggle{display:flex;align-items:center;justify-content:center;flex:none;gap:5px;white-space:nowrap;min-height:36px;padding:0 8px;border-radius:999px;background:#f1f5fa;color:#42556e;font-size:11px;font-weight:760;cursor:pointer;touch-action:manipulation}
+.detail-toggle input{appearance:auto;accent-color:#316be5;width:14px;height:14px;margin:0;cursor:pointer}
+.detail-toggle:has(input:checked){background:#e0ebff;color:#2152a2}
+.detail-toggle:focus-within{outline:2px solid #6593ee;outline-offset:2px}
+@media(max-width:850px){.detail-toggle{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);min-height:32px;padding:0 10px;border:1px solid #e3eaf1;background:#ffffffee;box-shadow:0 3px 10px #20334a18}}
 /* Disable double-tap page zoom, while keeping native pinch accessibility where enabled. */
 :where(html,body,body *){touch-action:manipulation}
 #strataProductModal{position:fixed;inset:0;z-index:115;background:#202a3a80;display:grid;place-items:center;padding:16px;overflow:auto}
@@ -254,7 +260,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <button id="measureAgain" class="pill sm light hidden" type="button">重新測量</button>
     </div>
     <div class="stage-badges"><div class="color-quick"><div id="selectedBadge" class="mini-badge" role="status" aria-live="polite" hidden></div><button type="button" id="colorQuick" aria-haspopup="dialog" hidden><span class="palette-dot"></span>色盤</button></div><div class="mini-badge"><strong id="bedStatus">列印平台</strong> · <span id="bedSize">256 × 256 × 256 mm</span></div><div id="sceneInfo" class="mini-badge">等待模型載入…</div></div>
-    <div id="touchHelp" aria-hidden="true"></div><div class="tool-dock" aria-label="編輯工具列"><button class="tool active" data-tool="orbit" title="自由旋轉視角"><svg class="i"><use href="#ic-orbit"/></svg></button><button class="tool" data-tool="translate" title="移動模型"><svg class="i"><use href="#ic-move"/></svg></button><button class="tool" data-tool="rotate" title="旋轉模型"><svg class="i"><use href="#ic-rotate"/></svg></button><button class="tool" id="modelSizeBtn" type="button" title="輸入模型尺寸" aria-label="輸入模型尺寸"><svg class="i"><use href="#ic-scale"/></svg></button><button class="tool" id="measureBtn" title="量測兩點表面距離" aria-label="量測兩點表面距離" aria-pressed="false"><svg class="i"><use href="#ic-ruler"/></svg></button><span class="tool-divider"></span><button class="tool" id="frameBtn" title="聚焦模型"><svg class="i"><use href="#ic-home"/></svg></button><button class="tool" id="undoBtn" title="復原"><svg class="i"><use href="#ic-undo"/></svg></button><button class="tool" id="redoBtn" title="重做"><svg class="i"><use href="#ic-redo"/></svg></button></div>
+    <div id="touchHelp" aria-hidden="true"></div><div class="tool-dock" aria-label="編輯工具列"><button class="tool active" data-tool="orbit" title="自由旋轉視角"><svg class="i"><use href="#ic-orbit"/></svg></button><button class="tool" data-tool="translate" title="移動模型"><svg class="i"><use href="#ic-move"/></svg></button><button class="tool" data-tool="rotate" title="旋轉模型"><svg class="i"><use href="#ic-rotate"/></svg></button><button class="tool" id="modelSizeBtn" type="button" title="輸入模型尺寸" aria-label="輸入模型尺寸"><svg class="i"><use href="#ic-scale"/></svg></button><button class="tool" id="measureBtn" title="量測兩點表面距離" aria-label="量測兩點表面距離" aria-pressed="false"><svg class="i"><use href="#ic-ruler"/></svg></button><span class="tool-divider"></span><button class="tool" id="frameBtn" title="聚焦模型"><svg class="i"><use href="#ic-home"/></svg></button><button class="tool" id="undoBtn" title="復原"><svg class="i"><use href="#ic-undo"/></svg></button><button class="tool" id="redoBtn" title="重做"><svg class="i"><use href="#ic-redo"/></svg></button><label class="detail-toggle" title="預覽凹刻、雕紋和轉角陰影；不影響匯出"><input type="checkbox" id="detailLightCheck" autocomplete="off">細節光影</label></div>
     <div id="mobileScrim" class="mobile-scrim"></div>
     <div class="floating-mobile"><button id="mobileSketch" class="icon-btn" title="畫圖"><svg class="i"><use href="#ic-pen"/></svg></button><button id="inspectorBtn" class="icon-btn" title="模型設定"><svg class="i"><use href="#ic-sliders"/></svg></button></div>
     <div id="busy" class="busy hidden"><div class="spinner"></div><span id="busyText">正在準備工作室…</span></div>
@@ -512,7 +518,25 @@ const resizeObserver=new ResizeObserver(()=>resize());resizeObserver.observe(sta
 let selected=null,activeTool='orbit',undoStack=[],redoStack=[],autosaveTimer=null,isSaving=false,saveAgain=false,toastTimer=null,dbPromise=null,initializing=true;
 let downAt=null;
 let pendingFrame=0;
-function requestDraw(){if(!pendingFrame&&!document.hidden)pendingFrame=requestAnimationFrame(()=>{pendingFrame=0;orbit.update();renderer.render(scene,camera);renderSelectionFrame();});}
+let detailLight=null, detailModule=null;
+const detailCheck=$('detailLightCheck');
+detailCheck.checked=false;
+function renderStudio(){
+ renderer.render(scene,camera);
+ if(!detailCheck.checked||!detailLight)return;
+ try{detailLight.render(stage.clientWidth,stage.clientHeight);}
+ catch(e){console.warn('Detail preview disabled',e);detailCheck.checked=false;detailLight.dispose();detailLight=null;notify('這台裝置無法繪製細節光影，已回到一般預覽。');}
+}
+detailCheck.addEventListener('change',async()=>{
+ if(!detailCheck.checked){detailLight?.dispose();detailLight=null;requestDraw();return;}
+ try{
+  if(!detailModule)detailModule=import('./detail-light.mjs').catch(e=>{detailModule=null;throw e;});
+  const {createDetailLight}=await detailModule;
+  if(detailCheck.checked&&!detailLight)detailLight=createDetailLight(renderer,scene,camera,root);
+ }catch(e){if(detailCheck.checked){detailCheck.checked=false;notify('細節光影載入失敗，仍可正常編輯模型。');}console.warn(e);}
+ requestDraw();
+});
+function requestDraw(){if(!pendingFrame&&!document.hidden)pendingFrame=requestAnimationFrame(()=>{pendingFrame=0;orbit.update();renderStudio();renderSelectionFrame();});}
 function resize(){let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);requestDraw();}
 orbit.addEventListener('change',requestDraw);
 transform.addEventListener('change',requestDraw);
@@ -873,7 +897,7 @@ function exportSTL(selectionOnly=false){
  }catch(e){console.error(e);notify('STL 匯出失敗：'+e.message)}
 }
 async function exportGLB(){if(!root.children.length)return notify('請先建立模型');setBusy(true,'正在打包可再次編輯的 GLB 專案…');try{root.userData.printerOptions={...printer};const glb=await gltfExporter.parseAsync(root,{binary:true,onlyVisible:false,maxTextureSize:2048});download(new Blob([glb],{type:'model/gltf-binary'}),'3D-Studio-專案備份.glb');notify('GLB 備份已下載；可在其他裝置重新匯入')}catch(e){console.error(e);notify('GLB 備份失敗：'+e.message)}finally{setBusy(false)}}
-function screenshot(){renderer.render(scene,camera);renderer.domElement.toBlob(b=>b?download(b,'3D-Studio-預覽.png'):notify('預覽圖片無法輸出'),'image/png')}
+function screenshot(){renderStudio();renderer.domElement.toBlob(b=>b?download(b,'3D-Studio-預覽.png'):notify('預覽圖片無法輸出'),'image/png')}
 function view(kind){requestDraw();camera.up.set(0,0,1);let pos;const target=selected?bbox(selected).getCenter(new THREE.Vector3()):new THREE.Vector3(0,0,30);const dist=350;switch(kind){case'top':camera.up.set(0,1,0);pos=new THREE.Vector3(target.x,target.y,dist+target.z);break;case'front':pos=new THREE.Vector3(target.x,target.y-dist,target.z+40);break;case'right':pos=new THREE.Vector3(target.x+dist,target.y,target.z+40);break;default:pos=new THREE.Vector3(target.x+300,target.y-350,target.z+225)}camera.position.copy(pos);orbit.target.copy(target);orbit.update();}
 function frame(){requestDraw();camera.up.set(0,0,1);const b=selected?bbox(selected):new THREE.Box3().setFromObject(root);if(b.isEmpty())return view('iso');const size=b.getSize(new THREE.Vector3());const center=b.getCenter(new THREE.Vector3());const dist=Math.max(145,Math.max(size.x,size.y,size.z)*2.5);camera.position.copy(center.clone().add(new THREE.Vector3(dist,-dist,dist*.78)));orbit.target.copy(center);orbit.update();}
 function clearMeasurement(){requestDraw();
