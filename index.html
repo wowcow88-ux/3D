@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png?v=020" />
 <link rel="manifest" href="./manifest.webmanifest?v=020" />
 <meta name="description" content="3D Studio — 免費、平板友善、優雅簡約的 3D 建模與編輯工作室。" />
-<title>3D Studio · 文字客製與 STL 匯入修復</title>
+<title>商品客製測試版 · 3D Studio · 文字客製與 STL 匯入修復</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
 <style>
 :root { --ink:#1d2433;--muted:#8a90a0;--line:#e8ebf1;--surface:#fff;--canvas:#f4f6fa;--blue:#2367ed;--blue-dark:#0f4fd7;--soft-blue:#eaf1ff;--radius:22px; --shadow:0 10px 35px rgba(45,54,75,.055);--font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; }
@@ -129,6 +129,26 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 
 /* Disable double-tap page zoom, while keeping native pinch accessibility where enabled. */
 :where(html,body,body *){touch-action:manipulation}
+#strataProductModal{position:fixed;inset:0;z-index:115;background:#202a3a80;display:grid;place-items:center;padding:16px;overflow:auto}
+#strataProductModal.hidden{display:none!important}
+.strata-shop-panel{width:min(760px,100%);max-height:calc(100dvh - 32px);background:#fffcf8;color:#293447;border:1px solid #e4dece;border-radius:23px;box-shadow:0 20px 60px #26334834;overflow:auto}
+.strata-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:22px 23px 12px;background:#faefe0}
+.strata-panel-head span{font-size:12px;color:#8b5a3c;letter-spacing:.12em}
+.strata-panel-head h2{font-size:23px;line-height:1.3;margin:4px 0;color:#322b24}
+.strata-panel-head p,.strata-note,.strata-result{margin:7px 0;font-size:13px;line-height:1.55;color:#544b42}
+.strata-panel-body{padding:16px 23px 13px}
+.strata-options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.strata-options label{display:grid;min-width:0;gap:5px;font-size:13px;font-weight:650}
+.strata-options input,.strata-options select{width:100%;min-width:0;padding:8px 10px;border:1px solid #d9ccbc;border-radius:9px;color:#2d2730;background:#fff;font:inherit;font-size:16px}
+#strataPreview{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0;min-height:140px}
+#strataPreview figure{margin:0;border:1px solid #eadbcc;border-radius:12px;background:#f8eee3;text-align:center;min-width:0;padding:9px;display:flex;flex-direction:column;justify-content:center}
+#strataPreview svg{width:100%;height:clamp(67px,16vh,120px);display:block;overflow:visible}
+#strataPreview figcaption{color:#55473a;font-size:12px;padding:3px 0}
+.strata-panel-actions{display:flex;justify-content:flex-end;gap:10px;padding:9px 23px 18px}
+.strata-panel-actions button:disabled{opacity:.45;cursor:not-allowed}
+.strata-result[data-error="yes"]{color:#a92825}
+@media(max-width:560px){#strataProductModal{padding:8px}.strata-shop-panel{max-height:calc(100dvh - 16px);border-radius:17px}.strata-panel-head,.strata-panel-body,.strata-panel-actions{padding-left:13px;padding-right:13px}.strata-panel-head p{font-size:12px}.strata-options{gap:8px}.strata-options label{font-size:12px}.strata-options input,.strata-options select{padding-left:6px;font-size:15px}.strata-panel-head h2{font-size:20px}#strataPreview{min-height:108px}}
+
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.173.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.173.0/examples/jsm/","three-bvh-csg":"https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.17/build/index.module.js","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"}}</script>
 </head>
@@ -184,6 +204,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <button id="moreBtn" class="icon-btn" title="更多功能" aria-label="更多功能"><svg class="i"><use href="#ic-more"/></svg></button>
   </div>
   <div id="moreMenu" class="dropdown hidden" role="menu">
+    <button data-action="strata-custom"><svg class="i"><use href="#ic-pen"/></svg>層物所商品客製</button>
     <button data-action="fit-joint"><svg class="i"><use href="#ic-cube"/></svg>長條插榫＋凹槽</button>
 <button data-action="print-audit"><svg class="i"><use href="#ic-cube"/></svg>列印前檢查</button>
     <button data-action="export-3mf"><svg class="i"><use href="#ic-download"/></svg>匯出分件模型 3MF</button>
@@ -210,6 +231,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <button class="side-button" data-side="import"><svg class="i"><use href="#ic-upload"/></svg> 匯入設計作品</button><button class="side-button" data-side="text"><svg class="i"><use href="#ic-pen"/></svg> 客製文字浮雕</button>
     <button class="side-button" data-side="arrange"><svg class="i"><use href="#ic-align"/></svg> 對齊與排列模型</button>
     <button class="side-button" data-side="measure"><svg class="i"><use href="#ic-ruler"/></svg> 兩點距離測量</button><button class="side-button" data-side="advanced"><svg class="i"><use href="#ic-cube"/></svg> 進階模型編輯</button><button class="side-button" data-side="printer"><svg class="i"><use href="#ic-sliders"/></svg> 印表機與列印設定</button>
+    <button class="side-button" data-side="strata-custom"><svg class="i"><use href="#ic-pen"/></svg> 層物所商品客製</button>
     <div class="import-note">iPhone／Android：點「匯入模型」→「選擇檔案」→「瀏覽」，可選 STL。若檔案灰色，先複製到裝置內的「下載項目」。</div><div class="side-caption" style="margin-top:27px">我的模型 <span id="modelCount" style="font-weight:500">(0)</span></div>
     <div id="layerList" class="layers"><div class="layer-empty">尚未加入模型</div></div>
     <div class="side-box"><div class="soft-tag"><svg class="i small"><use href="#ic-check"/></svg> 免費 · 本機優先</div><p>模型自動儲存在此裝置瀏覽器。換手機或平板時，請先匯出 GLB 備份，再到另一台裝置匯入。GLB 會附帶機型資訊；也可另外下載 JSON 設定備忘。</p><button id="backupBtn" class="pill sm light" style="width:100%"><svg class="i small"><use href="#ic-download"/></svg> 備份設計專案</button></div>
@@ -217,7 +239,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   </nav>
   <main class="workspace" id="workspace">
     <div id="stage" aria-label="可操作的三維建模畫布"><svg id="selectionFrame" aria-hidden="true"><path id="selectionHalo"/><path id="selectionInk"/></svg></div>
-    <div class="stage-head"><div><h1>創作空間</h1><p>點選模型、自由旋轉，讓想法立體成形。</p><button id="printerBtn" class="printer-shortcut" title="選擇 3D 印表機"><svg class="i small"><use href="#ic-sliders"/></svg><span id="printerBtnText">Creator 5 Pro</span><svg class="i small"><use href="#ic-chevron"/></svg></button></div><span class="version-pill">BETA 05</span></div>
+    <div class="stage-head"><div><h1>創作空間</h1><p>點選模型、自由旋轉，讓想法立體成形。</p><button id="printerBtn" class="printer-shortcut" title="選擇 3D 印表機"><svg class="i small"><use href="#ic-sliders"/></svg><span id="printerBtnText">Creator 5 Pro</span><svg class="i small"><use href="#ic-chevron"/></svg></button></div><span class="version-pill">商品客製預覽</span></div>
     <div class="view-actions"><button data-view="iso">3D</button><button data-view="top">頂視</button><button class="small-screen-hide" data-view="front">正視</button><button class="small-screen-hide" data-view="right">側視</button><button id="gridBtn" title="顯示／隱藏網格"><svg class="i small"><use href="#ic-grid"/></svg></button></div>
     <div id="emptyStage" class="empty-stage"><div class="empty-icon">◇</div><h3>從一個立體形狀開始</h3><p>新增模型、匯入 STL，或用觸控筆畫一個輪廓。</p></div>
     <div id="measureHud" class="measure-hud hidden" role="status" aria-live="polite">
@@ -387,7 +409,33 @@ window.addEventListener('load',()=>setTimeout(()=>{
  note.textContent='3D 引擎尚未成功載入。請確認網路可連線到 cdn.jsdelivr.net，然後重新整理頁面。';stage.append(note);
 },9000));
 </script>
+<div id="strataProductModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="strataDialogTitle">
+ <section class="strata-shop-panel">
+  <header class="strata-panel-head">
+   <div><span>層物製作所</span><h2 id="strataDialogTitle">層物所商品客製</h2><p>輸入名字，從原商品母版生成字槽與分件，不用重新對位。</p></div>
+   <button class="icon-btn" type="button" id="strataClose" aria-label="關閉商品客製"><svg class="i"><use href="#ic-x"/></svg></button>
+  </header>
+  <div class="strata-panel-body">
+   <div class="strata-options">
+    <label>商品款式<select id="strataProfile"><option value="ears">寵物吊牌・耳朵款</option><option value="round">寵物吊牌・圓弧款</option><option value="portrait">鏤空立座・底座</option></select></label>
+    <label>客製文字<input id="strataName" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="14" value="NANI"></label>
+    <label>加工方式<select id="strataMode"><option value="inlay">半嵌字槽｜底件＋名字分開印</option><option value="engrave">純凹刻｜不黏字</option></select></label>
+    <label>底件顏色<select id="strataColor"><option value="almond">杏色</option><option value="white">白色</option><option value="black">黑色</option></select></label>
+   </div>
+   <p id="strataNote" class="strata-note"></p>
+   <div id="strataPreview" aria-label="實際輪廓預覽"></div>
+   <div id="strataResult" role="status" aria-live="polite" class="strata-result"></div>
+  </div>
+  <footer class="strata-panel-actions">
+   <button class="pill light" type="button" id="strataAdd" disabled>加入畫布</button>
+   <button class="pill primary" type="button" id="strataDownload" disabled><svg class="i small"><use href="#ic-download"/></svg>下載 3MF</button>
+  </footer>
+ </section>
+</div>
+
 <script type="module">
+import {initStrataPanel} from "./panel.mjs";
+
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
@@ -402,6 +450,7 @@ import { zipSync, unzipSync, strToU8, strFromU8 } from 'three/addons/libs/fflate
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const $ = id => document.getElementById(id);
+
 const svgIcon = name => `<svg class="i small"><use href="#ic-${name}"/></svg>`;
 const MODEL_COLOR = 0xd9e6ff;
 const PRINTER_PROFILES = [
@@ -1546,9 +1595,45 @@ $('modelName').addEventListener('change',e=>{if(!activeModel())return;pushUndo()
 for(const id of ['sizeX','sizeY','sizeZ','posX','posY','posZ','rotX','rotY','rotZ'])$(id).addEventListener('change',e=>applyInspector(id,e.target.value));
 setupPalette();
 $('moreBtn').onclick=e=>{e.stopPropagation();$('moreMenu').classList.toggle('hidden')};
-document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'fit-joint':openFitJoint();break;case'print-audit':openPrintAudit();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.6.4\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 長條插榫、SVG 凹刻／浮雕與列印前檢查\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
+
+const strataPanel=initStrataPanel({addModels(parts){
+ try{
+  const g=parts.map(p=>{
+   const mesh=new THREE.BufferGeometry();mesh.setAttribute('position',new THREE.Float32BufferAttribute(p.mesh.verts,3));
+   mesh.setIndex(new THREE.Uint32BufferAttribute(p.mesh.tri,1));
+   const hex={almond:0xdfc8a7,white:0xf5f0e6,black:0x262527},obj=objectFromBooleanGeometry(mesh,p.title,hex[p.color]);mesh.dispose();
+   obj.position.x+=p.shift[0]-118;obj.position.y+=p.shift[1]-84;obj.position.z=p.shift[2];return obj;
+  });
+  let box=new THREE.Box3();g.forEach(m=>box.union(bbox(m)));
+  if(box.max.x-box.min.x>printer.x-.02||box.max.y-box.min.y>printer.y-.02||box.max.z>printer.z-.02){
+   for(const m of g)for(const a of allMeshes(m)){a.geometry.dispose();a.material.dispose();}
+   notify('分件超過目前列印盤，請先選擇尺寸足夠的印表機，或直接下載 3MF 後分盤。');
+   return false;
+  }
+  const gap=3;
+  const occupied=root.children.filter(x=>x.visible).map(m=>bbox(m)).filter(b=>!b.isEmpty());
+  const halfX=(box.max.x-box.min.x)/2,halfY=(box.max.y-box.min.y)/2,center=box.getCenter(new THREE.Vector3());
+  const xs=[0,-printer.x/2+halfX+gap,printer.x/2-halfX-gap],ys=[0,-printer.y/2+halfY+gap,printer.y/2-halfY-gap];
+  for(const old of occupied){xs.push(old.min.x-halfX-gap,old.max.x+halfX+gap);ys.push(old.min.y-halfY-gap,old.max.y+halfY+gap);}
+  let pos=null,best=Infinity;
+  for(const x of xs)for(const y of ys){
+   if(Math.abs(x)+halfX>printer.x/2-.5||Math.abs(y)+halfY>printer.y/2-.5)continue;
+   if(occupied.some(o=>x+halfX+gap-.0001>o.min.x&&x-halfX-gap+.0001<o.max.x&&y+halfY+gap-.0001>o.min.y&&y-halfY-gap+.0001<o.max.y))continue;
+   const d=x*x+y*y;if(d<best){best=d;pos=[x,y];}
+  }
+  if(!pos){
+   for(const m of g)for(const a of allMeshes(m)){a.geometry.dispose();a.material.dispose();}
+   notify('目前畫布沒有足夠空位。請另開專案、移動舊模型，或直接下載 3MF 分盤。');return false;
+  }
+  for(const m of g){m.position.x+=pos[0]-center.x;m.position.y+=pos[1]-center.y;}
+  // Append rather than replace the current project.
+  pushUndo();for(const m of g)root.add(m);select(g[0]);changed();frame();notify('商品分件已加入畫布；原有模型保留。');return true;
+ }catch(e){notify('無法加入畫布：'+e.message);return false;}
+}});
+function openStrataProducts(){hideMenu();mobileClose();strataPanel.open();}
+document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'fit-joint':openFitJoint();break;case'strata-custom':openStrataProducts();break;case'print-audit':openPrintAudit();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.6.4\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 長條插榫、SVG 凹刻／浮雕與列印前檢查\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
 document.addEventListener('click',e=>{if(!e.target.closest('#moreBtn')&&!e.target.closest('#moreMenu'))hideMenu()});
-document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-side]').forEach(x=>x.classList.toggle('selected',x===b));const a=b.dataset.side;if(a==='sketch')$('sketchBtn').click();else if(a==='text')openText();else if(a==='import')$('fileInput').click();else if(a==='printer')openPrinter();else if(a==='advanced')showAdvanced();else if(a==='arrange')showArrange();else if(a==='measure')startMeasurement();else mobileClose()});
+document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-side]').forEach(x=>x.classList.toggle('selected',x===b));const a=b.dataset.side;if(a==='sketch')$('sketchBtn').click();else if(a==='strata-custom')openStrataProducts();else if(a==='text')openText();else if(a==='import')$('fileInput').click();else if(a==='printer')openPrinter();else if(a==='advanced')showAdvanced();else if(a==='arrange')showArrange();else if(a==='measure')startMeasurement();else mobileClose()});
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$('frameBtn').onclick=frame;$('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));$('gridBtn').onclick=()=>{grid.visible=!grid.visible;requestDraw();notify(grid.visible?'已顯示平台網格':'已隱藏平台網格')};
 for(const modal of ['sketchModal','shapeModal','printerModal','advancedModal','arrangeModal','textModal','mirrorModal','fitJointModal','printAuditModal'])$(modal).addEventListener('click',e=>{if(e.target===$(modal))$(modal).classList.add('hidden')});
