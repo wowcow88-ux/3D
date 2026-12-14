@@ -1,14 +1,32 @@
 import bytes64 from './assets.mjs';
+import tcZip from './font-tc.mjs';
+import tcSerifZip from './font-tc-serif.mjs';
 import { gunzipSync, zipSync, strToU8 } from 'three/addons/libs/fflate.module.js';
 import { parse as fontParse } from 'three/addons/libs/opentype.module.js';
 
 export const productProfiles=Object.freeze({
- ears:{title:'寵物吊牌・耳朵款',shape:'ears',stock:'ears-blank.stl',sample:'NANI',limits:[24,7.8],glyphY:-3.15,color:'almond',thickness:2.8,measures:'32 × 25 mm',n:10},
- round:{title:'寵物吊牌・圓弧款',shape:'round',stock:'round-blank.stl',sample:'JODO',limits:[21.3,6.1],glyphY:-1.2,color:'black',thickness:2.5,measures:'32 × 16 mm',n:10},
- portrait:{title:'鏤空立座・底座',shape:'portrait',stock:'portrait-blank.stl',sample:'Forever love',limits:[130,8.5],glyphY:0,color:'white',thickness:12,measures:'155 × 36 × 12 mm',n:14}
+ ears:{title:'寵物吊牌・耳朵款',shape:'ears',stock:'ears-blank.stl',sample:'NANI',limits:[26.25,8.53],glyphY:-3.4453125,color:'almond',thickness:2.8,measures:'35 × 27.3 × 3.1 mm（含字）',n:20},
+ round:{title:'寵物吊牌・圓弧款',shape:'round',stock:'round-blank.stl',sample:'JODO',limits:[23.296875,6.672],glyphY:-1.3125,color:'black',thickness:2.5,measures:'35 × 17.5 × 2.8 mm（含字）',n:20},
+ portrait:{title:'鏤空立座・底座',shape:'portrait',stock:'portrait-blank.stl',sample:'Forever love',limits:[130,8.5],glyphY:0,color:'white',thickness:12,measures:'155 × 36 × 12 mm',n:32}
 });
 export const inlaySpec=Object.freeze({depth:.60,gap:.20,letter:.90,proud:.30,engraving:.90});
-export const tones=Object.freeze({almond:['杏色','#dfc8a7'],white:['白色','#f5f0e6'],black:['黑色','#262527']});
+export const tones=Object.freeze({almond:['杏色','#d6b990'],white:['白色','#f4f3ef'],black:['黑色','#272628'],red:['磚紅','#a44942'],blue:['灰藍','#526c88'],green:['鼠尾草綠','#6a8268'],pink:['霧粉','#cf91a2']});
+const listedTone=key=>Object.prototype.hasOwnProperty.call(tones,key);
+export function tone(key,fallback='almond'){
+ if(listedTone(key))return {name:tones[key][0],hex:tones[key][1],key};
+ if(/^#[0-9a-f]{6}$/i.test(key||'')){
+  const hex=key.toLowerCase();
+  return {name:'自訂 '+hex.toUpperCase(),hex,key:hex};
+ }
+ return tone(fallback);
+}
+const luma=hex=>{
+ const srgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ return srgb[0]*.2126+srgb[1]*.7152+srgb[2]*.0722;
+};
+export function chooseInk(color){
+ return luma(tone(color).hex)>.213?'black':'white';
+}
 let libPromise, fontCache={};
 const decoded=new Map();
 function asset(key){
@@ -50,22 +68,44 @@ function scalarBounds(rs){
  return {xmin:Math.min(...lim.map(p=>p[0])),xmax:Math.max(...lim.map(p=>p[0])),ymin:Math.min(...lim.map(p=>p[1])),ymax:Math.max(...lim.map(p=>p[1]))};
 }
 export function allowedText(profile,text){
- text=String(text??'').trim();
- if(profile.shape==='portrait'){
-  if(!text||text==='Forever love')return 'Forever love';
-  if(!/^[A-Za-z0-9]{1,14}$/.test(text))throw Error('立座底座限 1–14 個英文字母或數字；留空沿用 Forever love。');
-  return text;
+ const src=String(text??'').normalize('NFC');
+ if(/[\p{Cc}\p{Cf}\p{Cs}]/u.test(src))throw Error('請用單行文字，不要使用換行或不可見控制字元。');
+ text=src.replace(/[\uFE0E\uFE0F]/g,'').trim();
+ if(!text){
+  if(profile.shape==='portrait')return 'Forever love';
+  throw Error('請輸入要製作的文字。');
  }
- if(!/^[A-Za-z0-9]{1,10}$/.test(text))throw Error('吊牌限 1–10 個英文字母或數字。');
- return text.toUpperCase();
+ if(Array.from(text).length>profile.n)throw Error('字太長，這款最多 '+profile.n+' 個字元（含空白）。');
+ return text;
 }
-function sketchFont(profile,text){
- const fam=profile.shape==='portrait'?'strata-serif.ttf':'strata-sans.ttf';
+const buf=b=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);
+export function parseLocalFont(bytes){
+ if(!bytes?.byteLength||bytes.byteLength>20*1024**2)throw Error('請選擇不超過 20 MB 的單一 TTF 或 OTF 字型。');
+ try {const f=fontParse(bytes instanceof ArrayBuffer?bytes:buf(bytes));if(!f?.numGlyphs)throw Error();return f;}
+ catch {throw Error('無法讀取這個字型。請使用未壓縮、非集合格式的 .ttf 或 .otf。');}
+}
+function getFont(fam){
  if(!fontCache[fam]){
-  const f=asset(fam);fontCache[fam]=fontParse(f.buffer.slice(f.byteOffset,f.byteOffset+f.byteLength));
+  const f=(fam==='strata-tc'||fam==='strata-tc-serif')?gunzipSync(Uint8Array.from(atob(fam==='strata-tc-serif'?tcSerifZip:tcZip),c=>c.charCodeAt(0))):asset(fam);
+  fontCache[fam]=fontParse(buf(f));
  }
- const paths=[];
- const commands=fontCache[fam].getPath(text,0,0,100,{kerning:true}).commands;
+ return fontCache[fam];
+}
+function sketchFont(profile,text,fontId,customFont){
+ const def=profile.shape==='portrait'?'strata-serif.ttf':'strata-sans.ttf';
+ const regular=fontId==='local'?customFont:getFont(fontId==='serif'?'strata-tc-serif':fontId==='sans'?'strata-tc':def);
+ const paths=[],commands=[],missing=new Set();
+ let x=0;
+ for(const ch of text){
+  if(ch===' '||ch==='\u00a0'||ch==='\u3000'){x+=ch==='\u3000'?100:30;continue;}
+  const font=regular.charToGlyphIndex(ch)?regular:getFont('strata-tc');
+  if(!font.charToGlyphIndex(ch)){missing.add(ch);continue;}
+  const g=font.charToGlyph(ch);
+  const path=g.getPath(x,0,100);
+  if(!path.commands.length){missing.add(ch);continue;}
+  commands.push(...path.commands);x+=(g.advanceWidth||font.unitsPerEm)*100/font.unitsPerEm+4;
+ }
+ if(missing.size)throw Error('字型沒有「'+[...missing].join(' ')+'」的可印輪廓。請換字，或匯入包含該字的 TTF／OTF。');
  let contour=[],last;
  const point=(x,y)=>[x,-y];
  function put(a){contour.push(a);last=a;}
@@ -97,45 +137,67 @@ function triangulated(solid){
 function validSolid(o){
  if(o.status()!=='NoError'||o.isEmpty()||!Number.isFinite(o.volume())||o.volume()<=0)throw Error('沒有通過封閉實體檢查，未匯出。');
 }
-export function generateProduct(lib,{profileId,text='',color,mode='inlay'}){
+export function generateProduct(lib,{profileId,text='',color,inkColor='auto',mode,customFont,fontId=customFont?'local':'product'}){
  const p=productProfiles[profileId];
  if(!p)throw Error('找不到商品母版');
  const name=allowedText(p,text);
- color=tones[color]?color:p.color;
- if(!['inlay','engrave'].includes(mode))throw Error('請選擇字槽方式');
- const depth=mode==='inlay'?inlaySpec.depth:inlaySpec.engraving;
+ mode=mode||(p.shape==='portrait'?'inlay':'fused');
+ if(!['product','sans','serif','local'].includes(fontId))throw Error('請選擇字體。');
+ if(fontId==='local'&&!customFont)throw Error('請先匯入字型，或切換到內建字體。');
+ const bodyTone=tone(color,p.color);color=bodyTone.key;
+ const inkTone=tone(inkColor,chooseInk(color));
+ if(!['fused','inlay','engrave'].includes(mode)||(mode==='fused'&&p.shape==='portrait'))throw Error('請選擇可用的製作方式。');
+ const depth=mode==='engrave'?inlaySpec.engraving:inlaySpec.depth;
  return releaseLibrary(lib,keep=>{
-  const src=keep(stlSolid(lib,p.stock));validSolid(src);
   const isBase=p.shape==='portrait';
-  const originalPreset=isBase&&name==='Forever love';
+  const raw=keep(stlSolid(lib,p.stock));
+  const scale35=[35/32,35/32,1];
+  const src=isBase?raw:keep(raw.scale(scale35));validSolid(src);
+  const originalPreset=isBase&&name==='Forever love'&&fontId==='product';
   const old=originalPreset&&mode==='engrave';
   const legacy=originalPreset?keep(stlSolid(lib,'portrait-original.stl')):null;
-  const sampleSTL=(p.shape==='ears'&&name==='NANI')?'nani-original.stl':(p.shape==='round'&&name==='JODO')?'jodo-original.stl':'';
-  const exactGlyphs=sampleSTL?keep(stlSolid(lib,sampleSTL)):null;
-  let textShape=exactGlyphs?keep(exactGlyphs.slice(.45)):originalPreset?keep(keep(keep(keep(keep(src.subtract(legacy)).rotate([-90,0,0])).slice(-.35)).translate([-77.5,-6])).intersect(keep(lib.CrossSection.square([100,10.2],true)))):keep(new lib.CrossSection(sketchFont(p,name),'NonZero'));
+  const sampleSTL=(p.shape==='ears'&&name==='NANI')?'nani-original.stl':(p.shape==='round'&&name==='JODO')?'jodo-original.stl':(p.shape==='ears'&&name==='娜妮')?'nani-zh35.stl':(p.shape==='round'&&name==='啾豆')?'jodo-zh35.stl':'';
+  const rawGlyphs=sampleSTL&&fontId==='product'?keep(stlSolid(lib,sampleSTL)):null;
+  const exactGlyphs=rawGlyphs?(sampleSTL.endsWith('zh35.stl')?rawGlyphs:keep(rawGlyphs.scale(scale35))):null;
+  let textShape=exactGlyphs?keep(exactGlyphs.slice(.45)):originalPreset?keep(keep(keep(keep(keep(src.subtract(legacy)).rotate([-90,0,0])).slice(-.35)).translate([-77.5,-6])).intersect(keep(lib.CrossSection.square([100,10.2],true)))):keep(new lib.CrossSection(sketchFont(p,name,fontId,customFont),'NonZero'));
   if(textShape.area()<=.10)throw Error('字形太細，無法製作。');
   const eroded=keep(textShape.offset(-.155,'Round',2,12));
   const warnings=[];
-  if(eroded.area()<textShape.area()*.42||(p.shape!=='portrait'&&name.length>=8))
+  if(mode!=='engrave'){const b=luma(bodyTone.hex),c=luma(inkTone.hex);if((Math.max(b,c)+.05)/(Math.min(b,c)+.05)<2.3)warnings.push('牌身與文字的顏色接近，成品可能不易辨識。');}
+  const narrow=textShape.decompose().map(keep).some(section=>section.area()<.065||keep(section.offset(-.12,'Round',2,9)).isEmpty());
+  if(narrow||eroded.area()<textShape.area()*.42||(p.shape!=='portrait'&&name.length>=8))
    warnings.push('字較細：請先確認切片沒有斷筆，再試印。');
   let letter=null;
-  if(mode==='inlay'){
+  if(mode!=='engrave'){
    letter=exactGlyphs||keep(textShape.extrude(inlaySpec.letter));
    validSolid(letter);
   }
   const shape=mode==='inlay'?keep(textShape.offset(inlaySpec.gap,'Round',2,24)):textShape;
   if(shape.area()<=.1)throw Error('凹槽輪廓太小，未匯出。');
   const face=(o)=>isBase?keep(keep(o.rotate([90,0,0])).translate([77.5,0,6])):keep(o.translate([0,0,p.thickness]));
-  const cutter=face(keep(keep(shape.extrude(depth+.35)).translate([0,0,-depth])));
+  const insert=mode==='fused'?face(keep(letter.translate([0,0,-depth]))):null;
+  const cutter=insert||face(keep(keep(shape.extrude(depth+.35)).translate([0,0,-depth])));
   const plate=old?legacy:keep(src.subtract(cutter));
   validSolid(plate);
   const before=src.boundingBox(),after=plate.boundingBox();
   for(let j=0;j<3;j++)if(Math.abs(after.min[j]-before.min[j])>.02||Math.abs(after.max[j]-before.max[j])>.02)
    throw Error('母版外形尺寸異常，已停止匯出。');
-  const lost=src.volume()-plate.volume(),expected=shape.area()*depth;
+  const lost=src.volume()-plate.volume(),expected=mode==='fused'?keep(src.intersect(insert)).volume():shape.area()*depth;
   if(lost<=.1||(!old&&Math.abs(lost-expected)>Math.max(.25,expected*.025)))
    throw Error('字槽碰到外緣或孔洞，請縮短名字。');
-  if(letter){
+  if(mode==='fused'){
+   // Shaped cavity is cut by the actual embedded letters; two watertight colors meet with no designed gap or overlap.
+   const merged=keep(src.add(insert));validSolid(merged);
+   const rebuilt=keep(plate.add(insert));validSolid(rebuilt);
+   if(merged.decompose().map(keep).filter(s=>s.volume()>.005).length!==1)throw Error('有未與牌底接合的字，已停止匯出。');
+   if(Math.abs(plate.volume()+insert.volume()-merged.volume())>.003||Math.abs(rebuilt.volume()-merged.volume())>.003)throw Error('兩色實體無法無縫組合，已停止匯出。');
+   const surface=keep(src.slice(p.thickness-.04));
+   if(keep(textShape.subtract(surface)).area()>.008)throw Error('有文字碰到吊孔或外緣，請縮短文字。');
+   const joined=keep(plate.intersect(insert));
+   if(!joined.isEmpty()&&joined.volume()>.001)throw Error('顏色實體發生交疊，已停止匯出。');
+   if(lost<.35*shape.area()||lost>letter.volume()||Math.abs(merged.boundingBox().max[2]-p.thickness-inlaySpec.proud)>.002)throw Error('字槽或微凸高度異常，已停止匯出。');
+  }
+  if(letter&&mode!=='fused'){
    const inserted=face(keep(letter.translate([0,0,-depth+.0005])));
    const collision=keep(plate.intersect(inserted));
    if(!collision.isEmpty()&&collision.volume()>.0005)
@@ -150,8 +212,8 @@ export function generateProduct(lib,{profileId,text='',color,mode='inlay'}){
   }
   const stockFace=isBase?keep(keep(src.rotate([-90,0,0])).slice(-.75)):keep(src.slice(p.thickness-.15));
   return {
-   id:profileId,profile:p,name,mode,color,ink:color==='black'?'white':'black',depth,warnings,old,
-   plate:triangulated(plate),letter:letter?triangulated(letter):null,
+   id:profileId,profile:p,name,mode,color,ink:inkTone.key,bodyTone,inkTone,fontId,depth,warnings,old,
+   plate:triangulated(plate),letter:letter?triangulated(letter):null,assembled:insert?triangulated(insert):null,
    // Stage contours use the same textShape / cavity paths as their exported solids.
    sketch:{plate:stockFace.toPolygons(),ink:keep(textShape.translate(isBase?[77.5,6]:[0,0])).toPolygons(),cut:keep(shape.translate(isBase?[77.5,6]:[0,0])).toPolygons()},
   };
@@ -160,27 +222,31 @@ export function generateProduct(lib,{profileId,text='',color,mode='inlay'}){
 export function printParts(item){
  const p=item.plate.bounds,w=p.max[0]-p.min[0];
  const y=42, center=118;
- const stock={title:item.profile.title+(item.mode==='inlay'?'・字槽底件':'・凹刻底件'),mesh:item.plate,color:item.color,
+ const stock={title:item.profile.title+(item.mode==='fused'?'・牌身色':item.mode==='inlay'?'・字槽底件':'・凹刻底件'),mesh:item.plate,color:item.color,hex:item.bodyTone.hex,
   shift:[center-(p.min[0]+p.max[0])/2,y-p.min[1],-p.min[2]]};
  if(!item.letter)return [stock];
+ if(item.mode==='fused')return [stock,{title:'文字色・'+item.name,mesh:item.assembled,color:item.ink,hex:item.inkTone.hex,shift:stock.shift}];
  const l=item.letter.bounds;
- return [stock,{title:'名字・'+item.name,mesh:item.letter,color:item.ink,shift:[center-(l.min[0]+l.max[0])/2,y+(p.max[1]-p.min[1])+11-l.min[1],-l.min[2]]}];
+ return [stock,{title:'名字・'+item.name,mesh:item.letter,color:item.ink,hex:item.inkTone.hex,shift:[center-(l.min[0]+l.max[0])/2,y+(p.max[1]-p.min[1])+11-l.min[1],-l.min[2]]}];
 }
 const xesc=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
 export function export3mf(item){
  const parts=printParts(item);
- const colors=Object.keys(tones),palette=colors.map(k=>'<base name="'+tones[k][0]+'" displaycolor="'+tones[k][1]+'FF"/>').join('');
+ const palette=parts.map((p,i)=>'<base name="'+xesc((i?'文字・':'牌身・')+(i?item.inkTone.name:item.bodyTone.name))+'" displaycolor="'+p.hex+'FF"/>').join('');
  const res=parts.map((p,i)=>{
   const v=p.mesh.verts, t=p.mesh.tri;
   const vp=[],tp=[];
   for(let j=0;j<v.length;j+=3)vp.push('<vertex x="'+v[j]+'" y="'+v[j+1]+'" z="'+v[j+2]+'"/>');
   for(let j=0;j<t.length;j+=3)tp.push('<triangle v1="'+t[j]+'" v2="'+t[j+1]+'" v3="'+t[j+2]+'"/>');
-  return '<object id="'+(i+2)+'" type="model" name="'+xesc(p.title)+'" pid="1" pindex="'+colors.indexOf(p.color)+'"><mesh><vertices>'+vp.join('')+'</vertices><triangles>'+tp.join('')+'</triangles></mesh></object>';
+  return '<object id="'+(i+2)+'" type="model" name="'+xesc(p.title)+'" pid="1" pindex="'+i+'"><mesh><vertices>'+vp.join('')+'</vertices><triangles>'+tp.join('')+'</triangles></mesh></object>';
  }).join('');
- const builds=parts.map((p,i)=>'<item objectid="'+(i+2)+'" transform="1 0 0 0 1 0 0 0 1 '+p.shift.join(' ')+'"/>').join('');
+ const partBuilds=parts.map((p,i)=>'<item objectid="'+(i+2)+'" transform="1 0 0 0 1 0 0 0 1 '+p.shift.join(' ')+'"/>').join('');
+ const fused=item.mode==='fused';
+ const assembly=fused?'<object id="4" type="model" name="'+xesc(item.profile.title+'・'+item.name)+'"><components><component objectid="2"/><component objectid="3"/></components></object>':'';
+ const builds=fused?'<item objectid="4" transform="1 0 0 0 1 0 0 0 1 '+parts[0].shift.join(' ')+'"/>':partBuilds;
  return zipSync({
  '[Content_Types].xml':strToU8('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'),
  '_rels/.rels':strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" Target="/3D/3dmodel.model"/></Relationships>'),
- '3D/3dmodel.model':strToU8('<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources><basematerials id="1">'+palette+'</basematerials>'+res+'</resources><build>'+builds+'</build></model>')
+ '3D/3dmodel.model':strToU8('<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Title">'+xesc(item.profile.title+'・'+item.name)+'</metadata><resources><basematerials id="1">'+palette+'</basematerials>'+res+assembly+'</resources><build>'+builds+'</build></model>')
  },{level:6});
 }

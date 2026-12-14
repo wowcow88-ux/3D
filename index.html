@@ -148,6 +148,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .strata-panel-actions button:disabled{opacity:.45;cursor:not-allowed}
 .strata-result[data-error="yes"]{color:#a92825}
 @media(max-width:560px){#strataProductModal{padding:8px}.strata-shop-panel{max-height:calc(100dvh - 16px);border-radius:17px}.strata-panel-head,.strata-panel-body,.strata-panel-actions{padding-left:13px;padding-right:13px}.strata-panel-head p{font-size:12px}.strata-options{gap:8px}.strata-options label{font-size:12px}.strata-options input,.strata-options select{padding-left:6px;font-size:15px}.strata-panel-head h2{font-size:20px}#strataPreview{min-height:108px}}
+.strata-color-pair{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:inherit}
+.strata-color-pair input[type=color]{height:35px;padding:3px 5px;cursor:pointer}
+.strata-color-pair input[hidden]{display:none}
+.strata-options select:disabled{opacity:.48}
+
 
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.173.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.173.0/examples/jsm/","three-bvh-csg":"https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.17/build/index.module.js","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"}}</script>
@@ -412,16 +417,21 @@ window.addEventListener('load',()=>setTimeout(()=>{
 <div id="strataProductModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="strataDialogTitle">
  <section class="strata-shop-panel">
   <header class="strata-panel-head">
-   <div><span>層物製作所</span><h2 id="strataDialogTitle">層物所商品客製</h2><p>輸入名字，從原商品母版生成字槽與分件，不用重新對位。</p></div>
+   <div><span>層物製作所</span><h2 id="strataDialogTitle">層物所商品客製</h2><p>以正式商品母版製作，支援中文、英數、常用符號與字間空白。</p></div>
    <button class="icon-btn" type="button" id="strataClose" aria-label="關閉商品客製"><svg class="i"><use href="#ic-x"/></svg></button>
   </header>
   <div class="strata-panel-body">
    <div class="strata-options">
     <label>商品款式<select id="strataProfile"><option value="ears">寵物吊牌・耳朵款</option><option value="round">寵物吊牌・圓弧款</option><option value="portrait">鏤空立座・底座</option></select></label>
-    <label>客製文字<input id="strataName" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="14" value="NANI"></label>
-    <label>加工方式<select id="strataMode"><option value="inlay">半嵌字槽｜底件＋名字分開印</option><option value="engrave">純凹刻｜不黏字</option></select></label>
-    <label>底件顏色<select id="strataColor"><option value="almond">杏色</option><option value="white">白色</option><option value="black">黑色</option></select></label>
+    <label>客製文字<input id="strataName" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40" value="NANI"></label>
+    <label>字體<select id="strataFontChoice"><option value="product">商品預設字體</option><option value="sans">思源黑體（粗）</option><option value="serif">思源宋體（粗）</option><option value="local" disabled>我匯入的字型</option></select></label>
+    <label>加工方式<select id="strataMode"><option value="fused">一體雙色｜字面微凸，不用黏</option><option value="inlay">半嵌字槽｜底件＋名字分開印</option><option value="engrave">純凹刻｜不黏字</option></select></label>
+    <div class="strata-color-pair">
+     <label>牌身顏色<select id="strataColor"></select><input id="strataBodyHex" type="color" value="#d6b990" aria-label="自訂牌身顏色" hidden></label>
+     <label>文字顏色<select id="strataInk"></select><input id="strataInkHex" type="color" value="#272628" aria-label="自訂文字顏色" hidden></label>
+    </div>
    </div>
+   <details id="strataFontBox" class="strata-note"><summary>缺字？匯入自己的字型（選用）</summary><label>TTF／OTF <input id="strataFont" type="file" accept=".ttf,.otf"></label><button id="strataFontClear" class="pill light" type="button">使用內建字型</button><span id="strataFontStatus"></span></details>
    <p id="strataNote" class="strata-note"></p>
    <div id="strataPreview" aria-label="實際輪廓預覽"></div>
    <div id="strataResult" role="status" aria-live="polite" class="strata-result"></div>
@@ -434,7 +444,6 @@ window.addEventListener('load',()=>setTimeout(()=>{
 </div>
 
 <script type="module">
-import {initStrataPanel} from "./panel.mjs";
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -1596,12 +1605,12 @@ for(const id of ['sizeX','sizeY','sizeZ','posX','posY','posZ','rotX','rotY','rot
 setupPalette();
 $('moreBtn').onclick=e=>{e.stopPropagation();$('moreMenu').classList.toggle('hidden')};
 
-const strataPanel=initStrataPanel({addModels(parts){
+const makeStrataPanel=initStrataPanel=>initStrataPanel({addModels(parts){
  try{
   const g=parts.map(p=>{
    const mesh=new THREE.BufferGeometry();mesh.setAttribute('position',new THREE.Float32BufferAttribute(p.mesh.verts,3));
    mesh.setIndex(new THREE.Uint32BufferAttribute(p.mesh.tri,1));
-   const hex={almond:0xdfc8a7,white:0xf5f0e6,black:0x262527},obj=objectFromBooleanGeometry(mesh,p.title,hex[p.color]);mesh.dispose();
+   const hex={almond:0xdfc8a7,white:0xf5f0e6,black:0x262527},obj=objectFromBooleanGeometry(mesh,p.title,(p.hex||hex[p.color]));mesh.dispose();
    obj.position.x+=p.shift[0]-118;obj.position.y+=p.shift[1]-84;obj.position.z=p.shift[2];return obj;
   });
   let box=new THREE.Box3();g.forEach(m=>box.union(bbox(m)));
@@ -1630,7 +1639,13 @@ const strataPanel=initStrataPanel({addModels(parts){
   pushUndo();for(const m of g)root.add(m);select(g[0]);changed();frame();notify('商品分件已加入畫布；原有模型保留。');return true;
  }catch(e){notify('無法加入畫布：'+e.message);return false;}
 }});
-function openStrataProducts(){hideMenu();mobileClose();strataPanel.open();}
+let strataPanelPromise;
+async function openStrataProducts(){
+ hideMenu();mobileClose();
+ if(!strataPanelPromise)strataPanelPromise=import('./panel.mjs').then(m=>makeStrataPanel(m.initStrataPanel)).catch(e=>{strataPanelPromise=null;throw e;});
+ try{(await strataPanelPromise).open();}
+ catch(e){notify('無法載入商品客製工具：'+e.message);}
+}
 document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'fit-joint':openFitJoint();break;case'strata-custom':openStrataProducts();break;case'print-audit':openPrintAudit();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.6.4\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型一鍵適配平台\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 長條插榫、SVG 凹刻／浮雕與列印前檢查\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
 document.addEventListener('click',e=>{if(!e.target.closest('#moreBtn')&&!e.target.closest('#moreMenu'))hideMenu()});
 document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-side]').forEach(x=>x.classList.toggle('selected',x===b));const a=b.dataset.side;if(a==='sketch')$('sketchBtn').click();else if(a==='strata-custom')openStrataProducts();else if(a==='text')openText();else if(a==='import')$('fileInput').click();else if(a==='printer')openPrinter();else if(a==='advanced')showAdvanced();else if(a==='arrange')showArrange();else if(a==='measure')startMeasurement();else mobileClose()});
