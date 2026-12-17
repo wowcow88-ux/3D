@@ -7,6 +7,7 @@ import { parse as fontParse } from 'three/addons/libs/opentype.module.js';
 export const productProfiles=Object.freeze({
  ears:{title:'寵物吊牌・耳朵款',shape:'ears',stock:'ears-blank.stl',sample:'NANI',limits:[26.25,8.53],glyphY:-3.4453125,color:'almond',thickness:2.8,measures:'35 × 27.3 × 3.1 mm（含字）',n:20},
  round:{title:'寵物吊牌・圓弧款',shape:'round',stock:'round-blank.stl',sample:'JODO',limits:[23.296875,6.672],glyphY:-1.3125,color:'black',thickness:2.5,measures:'35 × 17.5 × 2.8 mm（含字）',n:20},
+ dual:{title:'雙石拼接碗',shape:'dual',sample:'NANI',sampleRight:'JODO',engraveDepth:.8,limits:[60,11.5],glyphY:41,color:'almond',thickness:90,measures:'110 mm 碗口規格・雙座分件',n:12},
  bowl:{title:'寵物碗・山稜高碗座',shape:'bowl',stock:'bowl-upper.stl',sample:'NANI',engraveDepth:.8,limits:[60,9.2],glyphY:77.6,color:'almond',thickness:60,measures:'上座約 178 × 179 × 60 mm',n:20},
  portrait:{title:'鏤空立座・底座',shape:'portrait',stock:'portrait-blank.stl',sample:'Forever love',limits:[130,8.5],glyphY:0,color:'white',thickness:12,measures:'155 × 36 × 12 mm',n:32}
 });
@@ -28,11 +29,11 @@ const luma=hex=>{
 export function chooseInk(color){
  return luma(tone(color).hex)>.213?'black':'white';
 }
-let libPromise, fontCache={}, bowlAssets;
+let libPromise, fontCache={}, bowlAssets, dualAssets;
 const decoded=new Map();
 function asset(key){
  if(!decoded.has(key)){
-  const packed64=bytes64[key]||({'bowl-upper.stl':bowlAssets?.upper,'bowl-shell.stl':bowlAssets?.shell})[key];
+  const packed64=bytes64[key]||dualAssets?.[key]||({'bowl-upper.stl':bowlAssets?.upper,'bowl-shell.stl':bowlAssets?.shell})[key];
   if(!packed64)throw Error('缺少商品母版：'+key);
   const packed=Uint8Array.from(atob(packed64),c=>c.charCodeAt(0));decoded.set(key,gunzipSync(packed));
  }
@@ -40,6 +41,9 @@ function asset(key){
 }
 export async function loadBowlAssets(){
  bowlAssets||=(await import('./bowl-assets.mjs')).default;
+}
+export async function loadDualAssets(){
+ dualAssets||=(await import('./dual-assets.mjs')).default;
 }
 export function loadKernel(){
  if(!libPromise)libPromise=(async()=>{
@@ -142,9 +146,10 @@ function triangulated(solid){
 function validSolid(o){
  if(o.status()!=='NoError'||o.isEmpty()||!Number.isFinite(o.volume())||o.volume()<=0)throw Error('沒有通過封閉實體檢查，未匯出。');
 }
-export function generateProduct(lib,{profileId,text='',color,inkColor='auto',mode,customFont,fontId=customFont?'local':'product'}){
+export function generateProduct(lib,{profileId,text='',textRight='',color,inkColor='auto',mode,customFont,fontId=customFont?'local':'product'}){
  const p=productProfiles[profileId];
  if(!p)throw Error('找不到商品母版');
+ if(p.shape==='dual')return generateDual(lib,p,text,textRight,color,fontId,customFont,mode);
  const name=allowedText(p,text);
  mode=mode||(p.shape==='bowl'?'engrave':p.shape==='portrait'?'inlay':'fused');
  if(!['product','sans','serif','local'].includes(fontId))throw Error('請選擇字體。');
@@ -263,10 +268,63 @@ function bowlForPrint(mesh){
  const bb=mesh.bounds;
  return {...mesh,verts:v,bounds:{min:[bb.min[0],-bb.max[1],0],max:[bb.max[0],-bb.min[1],top-bb.min[2]]}};
 }
+function dualName(value,side){
+ const src=String(value??'').normalize('NFC');
+ if(/[\p{Cc}\p{Cf}\p{Cs}]/u.test(src))throw Error(side+'請使用單行文字。');
+ const v=src.trim();
+ if(!v)return '';
+ if(/^[A-Za-z0-9](?:[A-Za-z0-9 ]{0,10}[A-Za-z0-9])?$/.test(v)||
+    /^\p{Unified_Ideograph}{1,5}$/u.test(v))return v;
+ throw Error(side+'限 12 個英文字母／數字（含字間空格），或 5 個中文字；可留白。');
+}
+function generateDual(lib,profile,left,right,color,fontId,customFont,mode){
+ if(mode&&mode!=='engrave')throw Error('雙石拼接碗只支援凹刻。');
+ if(!['product','sans','serif','local'].includes(fontId)||(fontId==='local'&&!customFont))
+  throw Error('請選擇已載入的字體。');
+ const names=[dualName(left,'左座'),dualName(right,'右座')];
+ return releaseLibrary(lib,keep=>{
+  const env=names.some(Boolean)?keep(stlSolid(lib,'dual-depth-envelope.stl')):null;
+  const sides=names.map((name,i)=>{
+   const side=i?'右座':'左座',key=i?'right':'left',toneEntry=i?tone('green'):tone(color,profile.color);
+   const src=keep(stlSolid(lib,'dual-'+key+'-blank.stl'));validSolid(src);
+   let part=src,warnings=[];
+   if(name){
+    let contours;
+    try{contours=sketchFont(profile,name,fontId,customFont);}catch(e){throw Error(side+'：'+e.message);}
+    const glyph=keep(new lib.CrossSection(contours,'NonZero'));
+    if(glyph.area()<=.1)throw Error(side+'字形太細。');
+       // Rotate the positive extrusion toward +Y but keep the glyph upright.
+    const lens=keep(keep(keep(keep(glyph.extrude(34)).rotate([90,0,0])).mirror([0,1,0])).translate([0,-100,0]));
+    const cutter=keep(lens.subtract(env));
+    part=keep(src.subtract(cutter));validSolid(part);
+    const before=src.boundingBox(),after=part.boundingBox();
+    for(let j=0;j<3;j++)if(Math.abs(after.min[j]-before.min[j])>.02||Math.abs(after.max[j]-before.max[j])>.02)
+     throw Error(side+'外形尺寸不符，未匯出。');
+    const mean=(src.volume()-part.volume())/glyph.area();
+    if(mean<.65||mean>.98)throw Error(side+'文字超出凹刻區，請縮短文字。');
+    if(part.decompose().map(keep).filter(x=>x.volume()>.005).length!==1)
+     throw Error(side+'凹刻後未形成一個實體，未匯出。');
+    if(glyph.decompose().map(keep).some(x=>keep(x.offset(-.18,'Round',2,12)).isEmpty()))
+     warnings.push(side+'有較細筆畫，請先確認切片。');
+   }
+   return {id:'dual-side',side,key,name,profile:{...profile,title:profile.title+'・'+side},mode:'engrave',
+      bodyTone:toneEntry,inkTone:toneEntry,color:toneEntry.key,depth:profile.engraveDepth,warnings,plate:triangulated(part)};
+  });
+  return {id:'dual',profile,names,sides,mode:'engrave',depth:profile.engraveDepth,warnings:sides.flatMap(x=>x.warnings)};
+ });
+}
+export function exportDualZip(item){
+ if(item.id!=='dual'||item.sides.length!==2)throw Error('尚未完成左右座。');
+ const files={};
+ for(const s of item.sides)files['Dual_110_'+(s.key==='left'?'Left':'Right')+'_'+(s.name||'Blank')+'.3mf']=export3mf(s);
+ files['README.txt']=strToU8('雙石拼接碗 110 mm｜0.8 mm 凹刻\nL 左座 '+(item.names[0]||'不刻字')+'\nR 右座 '+(item.names[1]||'不刻字')+'\n左右座分開切片，各自平底朝下。磁鐵槽、止滑凹槽、底座及內碗尺寸未改；此 ZIP 不含配件。\n');
+ return zipSync(files,{level:0});
+}
 export function printParts(item){
  const mesh=item.id==='bowl'?bowlForPrint(item.plate):item.plate;
  const p=mesh.bounds;
- const y=item.id==='bowl'?128-(p.max[1]-p.min[1])/2:42, center=item.id==='bowl'?128:118;
+ const centerPlate=item.id==='bowl'||item.id==='dual-side';
+ const y=centerPlate?128-(p.max[1]-p.min[1])/2:42, center=centerPlate?128:118;
  const stock={cleanEngravePreview:item.mode==='engrave',title:item.profile.title+(item.mode==='fused'?'・牌身色':item.mode==='inlay'?'・字槽底件':'・凹刻底件'),mesh,color:item.color,hex:item.bodyTone.hex,
   shift:[center-(p.min[0]+p.max[0])/2,y-p.min[1],-p.min[2]]};
  if(!item.letter)return [stock];
