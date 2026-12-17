@@ -41,26 +41,40 @@ export function initStrataPanel({addModels,onClose}){
    // Uniform face behind the close-up, with no outline outside the cropped view.
    path([[[x1-pad,y1-pad],[x2+pad,y1-pad],[x2+pad,y2+pad],[x1-pad,y2+pad]]],material);
   }else path(result.sketch.plate,material,result.color==='black'?'#201918':'#a28c76',.23);
-  path(result.sketch.cut,result.color==='black'?'#151313':result.color==='white'?'#c9beb1':'#ad9273',result.color==='black'?'#594b43':'#8d755b',.12);
+  // The outline card shows the exact cut region; a stroke would add width outside the glyphs.
+  path(result.sketch.cut,result.color==='black'?'#151313':result.color==='white'?'#c9beb1':'#ad9273',
+       result.id==='bowl'?'':result.color==='black'?'#594b43':'#8d755b',result.id==='bowl'?0:.12);
   if(first&&result.letter)path(result.sketch.ink,ink);
   fig.append(svg,cap);return fig;
  }
- let bowlRenderer;
+ let bowlRenderer,bowlCloseUp=false;
  function showBowl(){
   try{
    bowlRenderer||=new THREE.WebGLRenderer({antialias:true,alpha:true});
    bowlRenderer.setSize(450,280,false);
-   const scene=new THREE.Scene(),focus=new THREE.Vector3(0,0,71);
-   const camera=new THREE.PerspectiveCamera(32,450/280,1,1600);camera.position.set(150,-352,213);camera.up.set(0,0,1);camera.lookAt(focus);
+   const scene=new THREE.Scene(),focus=new THREE.Vector3(0,bowlCloseUp?-81:0,bowlCloseUp?78:71);
+   const aspect=450/280;
+   const glyphXs=result.sketch.cut.flat().map(p=>p[0]);
+   const span=Math.max(48,Math.max(...glyphXs)-Math.min(...glyphXs)+15);
+   const camera=bowlCloseUp?new THREE.OrthographicCamera(-span/2,span/2,span/aspect/2,-span/aspect/2,1,1600):new THREE.PerspectiveCamera(32,aspect,1,1600);
+   if(bowlCloseUp)camera.position.set(27,-205,97);else camera.position.set(110,-320,181);
+   camera.up.set(0,0,1);camera.lookAt(focus);
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(result.plate.verts,3));g.setIndex(result.plate.tri);
-   const clean=toCreasedNormals(g,.36),m=new THREE.MeshStandardMaterial({color:result.bodyTone.hex,roughness:.67});
-   scene.add(new THREE.Mesh(clean,m));scene.add(new THREE.HemisphereLight(0xfffbec,0x6b4936,2.5));
-   const light=new THREE.DirectionalLight(0xfff6e6,2.3);light.position.set(-130,-120,240);scene.add(light);
+   const clean=toCreasedNormals(g,.30),m=new THREE.MeshStandardMaterial({color:result.bodyTone.hex,roughness:.67});
+   scene.add(new THREE.Mesh(clean,m));scene.add(new THREE.HemisphereLight(0xfffbf7,0xb5a89b,bowlCloseUp?1.35:2.5));
+   const light=new THREE.DirectionalLight(0xfff7ec,bowlCloseUp?3.3:2.3);
+   if(bowlCloseUp)light.position.set(-260,-120,148);else light.position.set(-130,-120,240);
+   scene.add(light);
    try{
     bowlRenderer.render(scene,camera);
-    const fig=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent='上座模型預覽';
+    const fig=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=bowlCloseUp?'凹刻模型近照':'上座模型預覽';
     const canvas=document.createElement('canvas');canvas.width=450;canvas.height=280;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',cap.textContent);
-    canvas.getContext('2d').drawImage(bowlRenderer.domElement,0,0);fig.append(canvas,cap);return fig;
+    canvas.getContext('2d').drawImage(bowlRenderer.domElement,0,0);
+    const toggle=document.createElement('button');
+    toggle.type='button';toggle.className='pill light strata-bowl-view-toggle';
+    toggle.id='strataBowlPreviewZoom';toggle.setAttribute('aria-pressed',String(bowlCloseUp));toggle.textContent=bowlCloseUp?'看上座全貌':'近看凹刻';
+    toggle.onclick=()=>{if(result?.id!=='bowl')return;bowlCloseUp=!bowlCloseUp;fig.replaceWith(showBowl());el('strataBowlPreviewZoom')?.focus({preventScroll:true});};
+    fig.append(canvas,cap,toggle);return fig;
    }finally{clean.dispose();g.dispose();m.dispose();}
   }catch{ return showSvg(true); }
  }
@@ -105,7 +119,7 @@ export function initStrataPanel({addModels,onClose}){
   name.maxLength=p.n*2;
   name.placeholder=isBase?'留空：Forever love':'例如 娜妮 ♥、JODO + 7';
  }
- profile.onchange=()=>{updateProfile(true);desc();queue();};
+ profile.onchange=()=>{bowlCloseUp=false;updateProfile(true);desc();queue();};
  name.addEventListener('compositionstart',()=>{composing=true;queue();});
  name.addEventListener('compositionend',()=>{composing=false;queue();});
  name.oninput=queue;mode.onchange=queue;color.onchange=queue;inkChoice.onchange=queue;fontChoice.onchange=queue;

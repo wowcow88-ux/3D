@@ -267,7 +267,7 @@ export function printParts(item){
  const mesh=item.id==='bowl'?bowlForPrint(item.plate):item.plate;
  const p=mesh.bounds;
  const y=item.id==='bowl'?128-(p.max[1]-p.min[1])/2:42, center=item.id==='bowl'?128:118;
- const stock={title:item.profile.title+(item.mode==='fused'?'・牌身色':item.mode==='inlay'?'・字槽底件':'・凹刻底件'),mesh,color:item.color,hex:item.bodyTone.hex,
+ const stock={cleanEngravePreview:item.mode==='engrave',title:item.profile.title+(item.mode==='fused'?'・牌身色':item.mode==='inlay'?'・字槽底件':'・凹刻底件'),mesh,color:item.color,hex:item.bodyTone.hex,
   shift:[center-(p.min[0]+p.max[0])/2,y-p.min[1],-p.min[2]]};
  if(!item.letter)return [stock];
  if(item.mode==='fused')return [stock,{title:'文字色・'+item.name,mesh:item.assembled,color:item.ink,hex:item.inkTone.hex,shift:stock.shift}];

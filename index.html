@@ -155,6 +155,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #strataPreview.strata-bowl-preview{grid-template-columns:repeat(2,minmax(0,1fr))}
 #strataPreview.strata-bowl-preview figure{overflow:hidden}
 #strataPreview.strata-bowl-preview svg{overflow:hidden}
+#strataPreview .strata-bowl-view-toggle{align-self:center;margin:3px 0 1px;min-height:32px;padding:2px 9px;font-size:11px}
 #strataPreview figcaption{color:#55473a;font-size:12px;padding:3px 0}
 .strata-panel-actions{display:flex;justify-content:flex-end;gap:10px;padding:9px 23px 18px}
 .strata-panel-actions button:disabled{opacity:.45;cursor:not-allowed}
@@ -469,7 +470,7 @@ import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import { ThreeMFLoader } from 'three/addons/loaders/3MFLoader.js';
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'three/addons/libs/fflate.module.js';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const $ = id => document.getElementById(id);
 
@@ -793,7 +794,7 @@ function findStudioProject(scene){
  const isProject=o=>o.userData?.studioProject===true||[o.userData?.name,o.name].some(n=>typeof n==='string'&&n.replace(/[ _]+/g,' ')==='3D Studio 工作專案');
  return isProject(scene)?scene:scene.children.find(isProject);
 }
-function restoreStudioPart(m){if(typeof m.userData?.name==='string'&&m.userData.name)m.name=m.userData.name;return m;}
+function restoreStudioPart(m){if(typeof m.userData?.name==='string'&&m.userData.name)m.name=m.userData.name;m.traverse(o=>{if(o.isMesh&&o.userData.cleanEngravePreview)o.receiveShadow=false;});return m;}
 function alignModel(obj,orientYup=false){const wrapper=new THREE.Group();wrapper.name=obj.name||'匯入模型';idOf(wrapper);obj.name=obj.name||'模型內容';if(orientYup)obj.rotation.x+=Math.PI/2;wrapper.add(obj);obj.updateWorldMatrix(true,true);const b=new THREE.Box3().setFromObject(obj);if(!b.isEmpty()){const c=b.getCenter(new THREE.Vector3());obj.position.x-=c.x;obj.position.y-=c.y;obj.position.z-=b.min.z;}wrapper.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;if(!m.material)m.material=new THREE.MeshStandardMaterial({color:MODEL_COLOR,roughness:.52,side:THREE.DoubleSide})}});return wrapper;}
 async function importFiles(files){if(!files.length)return;setBusy(true,'正在載入 3D 模型…');let ok=0,fail=[];try{for(const file of files){try{if(file.size>MAX_FILE_MB*1024*1024)throw new Error(`單檔限制 ${MAX_FILE_MB} MB`);const ext=file.name.split('.').pop().toLowerCase();let m=null;const data=await file.arrayBuffer();if(ext==='stl'){if(data.byteLength<24)throw new Error('檔案太小或不是有效 STL');const geo=stlLoader.parse(data);if(!geo.getAttribute('position')?.count)throw new Error('STL 沒有可讀取的三角形');geo.computeVertexNormals();m=alignModel(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:MODEL_COLOR,roughness:.48,side:THREE.DoubleSide})));}else if(ext==='obj'){m=alignModel(objLoader.parse(new TextDecoder().decode(data)));}else if(ext==='3mf'){const parts=load3MFModels(data,file.name.replace(/\.3mf$/i,''));pushUndo();for(const part of parts)root.add(part);select(parts.at(-1));ok+=parts.length;continue;}else if(ext==='glb'){const result=await gltfLoader.parseAsync(data,'');const project=findStudioProject(result.scene);if(project){if(project.userData?.printerOptions)profileSet(project.userData.printerOptions);const models=[...project.children];if(!models.length)throw new Error('備份專案中沒有模型');for(const sub of models){pushUndo();project.remove(sub);restoreStudioPart(sub);idOf(sub);root.add(sub);select(sub);ok++;}continue;}m=alignModel(result.scene,true);}else if(ext==='svg'){const svg=svgLoader.parse(new TextDecoder().decode(data));let group=new THREE.Group();for(const path of svg.paths){for(const shape of SVGLoader.createShapes(path)){const geo=new THREE.ExtrudeGeometry(shape,{depth:8,steps:1,bevelEnabled:false,curveSegments:12});geo.scale(.35,-.35,1);group.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:MODEL_COLOR,roughness:.48,side:THREE.DoubleSide})));}}if(!group.children.length)throw new Error('SVG 沒有可轉成立體的封閉形狀');m=alignModel(group);}else throw new Error('目前支援 STL、OBJ、GLB、3MF 與 SVG');m.name=file.name.replace(/\.[^/.]+$/,'');pushUndo();root.add(m);select(m);ok++;}catch(e){console.error('import',file.name,e);fail.push(`${file.name}：${e.message||e}`)}}if(ok)changed();if(fail.length){const msg=`匯入 ${ok} 個；${fail.slice(0,2).join('；')}`;notify(msg);if(!ok)alert('無法匯入模型：\n'+fail.join('\n')+'\n\n請確認檔案為有效 STL／OBJ／GLB／3MF／SVG，並非 ZIP 或切片 G-code。')}else notify(`成功匯入 ${ok} 個模型`)}finally{setBusy(false);$('fileInput').value='';}}
 function download(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
@@ -833,7 +834,18 @@ function load3MFModels(data,filename) {
   const pivot=new THREE.Box3().setFromObject(child).getCenter(new THREE.Vector3()).multiplyScalar(k);
   model.position.copy(pivot).sub(shift);
   units.scale.setScalar(k);units.position.copy(pivot).negate();units.add(child);model.add(units);
-  model.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;}});
+  const cleanEngrave=/^(?:山稜高碗座上座[_ ]|寵物碗・山稜高碗座・|STRATA_Ridge_Upper_.*0p8mm|凹刻\s*·)/i;
+  const knownEngrave=cleanEngrave.test(filename)||cleanEngrave.test(name);
+  model.traverse(m=>{
+   if(!m.isMesh)return;
+   m.castShadow=true;m.receiveShadow=true;
+   if(knownEngrave||cleanEngrave.test(m.name)){
+    // Loader geometry is non-indexed; use a clone, preserving colors/groups and other shared instances.
+    const local=m.geometry.clone(),clean=toCreasedNormals(local,.30);
+    if(clean!==local)local.dispose();
+    m.geometry=clean;m.receiveShadow=false;m.userData.cleanEngravePreview=true;
+   }
+  });
   return model;
  });
 }
@@ -995,13 +1007,19 @@ function csgGeometry(model,correctWinding=false){
  return merged;
 }
 function brushForGeometry(csg,geo){const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5});const brush=new csg.Brush(geo,mat);brush.updateMatrixWorld();return brush}
-function objectFromBooleanGeometry(geometry,name,col=MODEL_COLOR){
+function objectFromBooleanGeometry(geometry,name,col=MODEL_COLOR,cleanEngrave=false){
  if(!geometry?.getAttribute('position')?.count)throw new Error('這個運算沒有產生實體，請調整模型交疊位置');
- const g=geometry.clone();for(const key of Object.keys(g.attributes))if(key!=='position')g.deleteAttribute(key);
- g.clearGroups();g.computeVertexNormals();g.computeBoundingBox();
+ let g=geometry.clone();for(const key of Object.keys(g.attributes))if(key!=='position')g.deleteAttribute(key);
+ g.clearGroups();
+ if(cleanEngrave){
+  // Display only: keep a crisp boundary at the letter walls, without moving any vertex.
+  const clean=toCreasedNormals(g,.30);
+  if(clean!==g)g.dispose();g=clean;
+ }else g.computeVertexNormals();
+ g.computeBoundingBox();
  const bb=g.boundingBox,c=bb.getCenter(new THREE.Vector3());g.translate(-c.x,-c.y,0);
  const group=new THREE.Group();group.name=name;idOf(group);group.position.set(c.x,c.y,0);
- const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:col,roughness:.43,metalness:.025,side:THREE.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;
+ const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:col,roughness:.43,metalness:.025,side:THREE.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=!cleanEngrave;if(cleanEngrave)mesh.userData.cleanEngravePreview=true;
  group.add(mesh);return group;
 }
 function triangleAllowance(...models){
@@ -1238,7 +1256,7 @@ function solidFromModel(lib,model){
   return solid;
  }catch{throw new Error('「'+model.name+'」不是方向正確的封閉實體。請先使用「列印前檢查」。')}
 }
-function modelFromSolid(solid,name,color){
+function modelFromSolid(solid,name,color,cleanEngrave=false){
  if(solid.isEmpty()||solid.volume()<=1e-5)throw new Error('沒有產生有效實體');
  const m=solid.getMesh(),a=new Float32Array(m.numVert*3);
  for(let i=0;i<m.numVert;i++)for(let j=0;j<3;j++)a[i*3+j]=m.vertProperties[i*m.numProp+j];
@@ -1246,7 +1264,7 @@ function modelFromSolid(solid,name,color){
  geo.setAttribute('position',new THREE.BufferAttribute(a,3));
  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(m.triVerts),1));
  geo.computeVertexNormals();
- const out=objectFromBooleanGeometry(geo,name,color);
+ const out=objectFromBooleanGeometry(geo,name,color,cleanEngrave);
  geo.dispose();return out;
 }
 function toolValue(id,lo,hi){
@@ -1454,7 +1472,7 @@ async function runStamp(preview){
     const expected=section.area()*(cut?depth:overlap),intersection=keep(model.intersect(tool));
     ensureVolume(intersection.volume(),expected,'圖案沒有完整接觸平坦實心表面；請改位置、縮小圖案或換一面');
     const output=keep(cut?model.subtract(tool):model.add(tool));
-    const result=modelFromSolid(output,(cut?'凹刻':'浮雕')+' · '+target.name,modelColor(target));
+    const result=modelFromSolid(output,(cut?'凹刻':'浮雕')+' · '+target.name,modelColor(target),cut);
     const z=bbox(result).min.z;if(z<-.0001&&bbox(target).min.z>=-.001)result.position.z-=z;
     toolReplace([result],[target],'textModal',cut?'凹刻完成':'浮雕完成');
    }finally{for(const x of keepers.reverse())x.delete()}
@@ -1644,7 +1662,7 @@ const makeStrataPanel=initStrataPanel=>initStrataPanel({addModels(parts){
   const g=parts.map(p=>{
    const mesh=new THREE.BufferGeometry();mesh.setAttribute('position',new THREE.Float32BufferAttribute(p.mesh.verts,3));
    mesh.setIndex(new THREE.Uint32BufferAttribute(p.mesh.tri,1));
-   const hex={almond:0xdfc8a7,white:0xf5f0e6,black:0x262527},obj=objectFromBooleanGeometry(mesh,p.title,(p.hex||hex[p.color]));mesh.dispose();
+   const hex={almond:0xdfc8a7,white:0xf5f0e6,black:0x262527},obj=objectFromBooleanGeometry(mesh,p.title,(p.hex||hex[p.color]),p.cleanEngravePreview===true);mesh.dispose();
    obj.position.x+=p.shift[0]-118;obj.position.y+=p.shift[1]-84;obj.position.z=p.shift[2];return obj;
   });
   let box=new THREE.Box3();g.forEach(m=>box.union(bbox(m)));

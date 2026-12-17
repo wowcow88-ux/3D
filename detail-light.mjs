@@ -7,6 +7,7 @@ import {
 // Screen-space occlusion from an opt-in, model-only depth/normal buffer.
 export function createDetailLight(renderer,scene,camera,models){
  const normal=new MeshNormalMaterial({blending:NoBlending});
+ const cleanNormal=new MeshNormalMaterial({blending:NoBlending,opacity:0,transparent:true});
  const depth=new DepthTexture(1,1,UnsignedIntType);
  depth.format=DepthFormat;depth.minFilter=NearestFilter;depth.magFilter=NearestFilter;
  const target=new WebGLRenderTarget(1,1,{minFilter:NearestFilter,magFilter:NearestFilter,depthTexture:depth,generateMipmaps:false});
@@ -27,7 +28,9 @@ export function createDetailLight(renderer,scene,camera,models){
      vec2 uv0=texelCenter(screenUV);
      float z=texture2D(depthMap,uv0).x;
      if(z>=0.999999)discard;
-     vec3 center=pos(uv0,z), n=normalize(texture2D(nMap,uv0).xyz*2.0-1.0);
+     vec4 pixelNormal=texture2D(nMap,uv0);
+     if(pixelNormal.a<0.5)discard; // clean engravings remain depth blockers, without a synthetic halo
+     vec3 center=pos(uv0,z), n=normalize(pixelNormal.xyz*2.0-1.0);
      float unit=abs(pos(uv0+vec2(px.x,0.0),z).x-center.x);
      float limit=clamp(unit*37.0,1.15,28.0), ao=0.0;
      for(int j=0;j<10;j++){
@@ -68,9 +71,14 @@ export function createDetailLight(renderer,scene,camera,models){
    renderer.getClearColor(prevColor);
    const masks=[];
    try{
-    models.traverse(obj=>{if(obj.isMesh&&((obj.layers.mask&mask)!==0)){masks.push([obj,obj.layers.mask]);obj.layers.enable(31);}});
+    models.traverse(obj=>{
+     if(!obj.isMesh||((obj.layers.mask&mask)===0))return;
+     masks.push([obj,obj.layers.mask,obj.material]);
+     obj.layers.enable(31);
+     obj.material=obj.userData.cleanEngravePreview?cleanNormal:normal;
+    });
     camera.layers.set(31);
-    scene.overrideMaterial=normal;
+    scene.overrideMaterial=null;
     renderer.autoClear=false;renderer.shadowMap.enabled=false;
     renderer.setRenderTarget(target);renderer.setClearColor(0x000000,0);
     renderer.clear();
@@ -78,12 +86,12 @@ export function createDetailLight(renderer,scene,camera,models){
     renderer.setRenderTarget(prev);
     renderer.render(fxScene,fxCamera);
    }finally{
-    for(const [obj,old] of masks)obj.layers.mask=old;
+    for(const [obj,old,material] of masks){obj.layers.mask=old;obj.material=material;}
     camera.layers.mask=mask;scene.overrideMaterial=oldMaterial;
     renderer.setRenderTarget(prev);renderer.setClearColor(prevColor,alpha);
     renderer.autoClear=auto;renderer.shadowMap.enabled=shadow;
    }
   },
-  dispose(){target.dispose();normal.dispose();material.dispose();geom.dispose();}
+  dispose(){target.dispose();normal.dispose();cleanNormal.dispose();material.dispose();geom.dispose();}
  };
 }
