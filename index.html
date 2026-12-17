@@ -149,6 +149,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #strataPreview{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0;min-height:140px}
 #strataPreview figure{margin:0;border:1px solid #eadbcc;border-radius:12px;background:#f8eee3;text-align:center;min-width:0;padding:9px;display:flex;flex-direction:column;justify-content:center}
 #strataPreview svg{width:100%;height:clamp(67px,16vh,120px);display:block;overflow:visible}
+#strataPreview canvas{width:100%;height:clamp(67px,16vh,120px);display:block;object-fit:contain}
+#strataBowlLower[hidden]{display:none}
+#strataBowlLower{text-decoration:none}
+#strataPreview.strata-bowl-preview{grid-template-columns:repeat(2,minmax(0,1fr))}
+#strataPreview.strata-bowl-preview figure{overflow:hidden}
+#strataPreview.strata-bowl-preview svg{overflow:hidden}
 #strataPreview figcaption{color:#55473a;font-size:12px;padding:3px 0}
 .strata-panel-actions{display:flex;justify-content:flex-end;gap:10px;padding:9px 23px 18px}
 .strata-panel-actions button:disabled{opacity:.45;cursor:not-allowed}
@@ -428,12 +434,12 @@ window.addEventListener('load',()=>setTimeout(()=>{
   </header>
   <div class="strata-panel-body">
    <div class="strata-options">
-    <label>商品款式<select id="strataProfile"><option value="ears">寵物吊牌・耳朵款</option><option value="round">寵物吊牌・圓弧款</option><option value="portrait">鏤空立座・底座</option></select></label>
+    <label>商品款式<select id="strataProfile"><option value="ears">寵物吊牌・耳朵款</option><option value="round">寵物吊牌・圓弧款</option><option value="portrait">鏤空立座・底座</option><option value="bowl">寵物碗・山稜高碗座</option></select></label>
     <label>客製文字<input id="strataName" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40" value="NANI"></label>
     <label>字體<select id="strataFontChoice"><option value="product">商品預設字體</option><option value="sans">思源黑體（粗）</option><option value="serif">思源宋體（粗）</option><option value="local" disabled>我匯入的字型</option></select></label>
     <label>加工方式<select id="strataMode"><option value="fused">一體雙色｜字面微凸，不用黏</option><option value="inlay">半嵌字槽｜底件＋名字分開印</option><option value="engrave">純凹刻｜不黏字</option></select></label>
     <div class="strata-color-pair">
-     <label>牌身顏色<select id="strataColor"></select><input id="strataBodyHex" type="color" value="#d6b990" aria-label="自訂牌身顏色" hidden></label>
+     <label><span id="strataStockColorTitle">牌身顏色</span><select id="strataColor"></select><input id="strataBodyHex" type="color" value="#d6b990" aria-label="自訂牌身顏色" hidden></label>
      <label>文字顏色<select id="strataInk"></select><input id="strataInkHex" type="color" value="#272628" aria-label="自訂文字顏色" hidden></label>
     </div>
    </div>
@@ -443,6 +449,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
    <div id="strataResult" role="status" aria-live="polite" class="strata-result"></div>
   </div>
   <footer class="strata-panel-actions">
+   <a class="pill light" id="strataBowlLower" href="./assets/STRATA_Ridge_Lower_Vertical_Ribs.3mf" download hidden>下載原版下座</a>
    <button class="pill light" type="button" id="strataAdd" disabled>加入畫布</button>
    <button class="pill primary" type="button" id="strataDownload" disabled><svg class="i small"><use href="#ic-download"/></svg>下載 3MF</button>
   </footer>

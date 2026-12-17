@@ -7,6 +7,7 @@ import { parse as fontParse } from 'three/addons/libs/opentype.module.js';
 export const productProfiles=Object.freeze({
  ears:{title:'寵物吊牌・耳朵款',shape:'ears',stock:'ears-blank.stl',sample:'NANI',limits:[26.25,8.53],glyphY:-3.4453125,color:'almond',thickness:2.8,measures:'35 × 27.3 × 3.1 mm（含字）',n:20},
  round:{title:'寵物吊牌・圓弧款',shape:'round',stock:'round-blank.stl',sample:'JODO',limits:[23.296875,6.672],glyphY:-1.3125,color:'black',thickness:2.5,measures:'35 × 17.5 × 2.8 mm（含字）',n:20},
+ bowl:{title:'寵物碗・山稜高碗座',shape:'bowl',stock:'bowl-upper.stl',sample:'NANI',engraveDepth:.8,limits:[60,9.2],glyphY:77.6,color:'almond',thickness:60,measures:'上座約 178 × 179 × 60 mm',n:20},
  portrait:{title:'鏤空立座・底座',shape:'portrait',stock:'portrait-blank.stl',sample:'Forever love',limits:[130,8.5],glyphY:0,color:'white',thickness:12,measures:'155 × 36 × 12 mm',n:32}
 });
 export const inlaySpec=Object.freeze({depth:.60,gap:.20,letter:.90,proud:.30,engraving:.90});
@@ -27,14 +28,18 @@ const luma=hex=>{
 export function chooseInk(color){
  return luma(tone(color).hex)>.213?'black':'white';
 }
-let libPromise, fontCache={};
+let libPromise, fontCache={}, bowlAssets;
 const decoded=new Map();
 function asset(key){
  if(!decoded.has(key)){
-  if(!bytes64[key])throw Error('缺少商品母版：'+key);
-  const packed=Uint8Array.from(atob(bytes64[key]),c=>c.charCodeAt(0));decoded.set(key,gunzipSync(packed));
+  const packed64=bytes64[key]||({'bowl-upper.stl':bowlAssets?.upper,'bowl-shell.stl':bowlAssets?.shell})[key];
+  if(!packed64)throw Error('缺少商品母版：'+key);
+  const packed=Uint8Array.from(atob(packed64),c=>c.charCodeAt(0));decoded.set(key,gunzipSync(packed));
  }
  return decoded.get(key);
+}
+export async function loadBowlAssets(){
+ bowlAssets||=(await import('./bowl-assets.mjs')).default;
 }
 export function loadKernel(){
  if(!libPromise)libPromise=(async()=>{
@@ -141,12 +146,16 @@ export function generateProduct(lib,{profileId,text='',color,inkColor='auto',mod
  const p=productProfiles[profileId];
  if(!p)throw Error('找不到商品母版');
  const name=allowedText(p,text);
- mode=mode||(p.shape==='portrait'?'inlay':'fused');
+ mode=mode||(p.shape==='bowl'?'engrave':p.shape==='portrait'?'inlay':'fused');
  if(!['product','sans','serif','local'].includes(fontId))throw Error('請選擇字體。');
  if(fontId==='local'&&!customFont)throw Error('請先匯入字型，或切換到內建字體。');
  const bodyTone=tone(color,p.color);color=bodyTone.key;
  const inkTone=tone(inkColor,chooseInk(color));
  if(!['fused','inlay','engrave'].includes(mode)||(mode==='fused'&&p.shape==='portrait'))throw Error('請選擇可用的製作方式。');
+ if(p.shape==='bowl'){
+  if(mode!=='engrave')throw Error('山稜高碗座只支援純凹刻。');
+  return generateBowl(lib,p,name,bodyTone,inkTone,fontId,customFont);
+ }
  const depth=mode==='engrave'?inlaySpec.engraving:inlaySpec.depth;
  return releaseLibrary(lib,keep=>{
   const isBase=p.shape==='portrait';
@@ -219,10 +228,46 @@ export function generateProduct(lib,{profileId,text='',color,inkColor='auto',mod
   };
  });
 }
+function hull2D(verts){
+ const p=[];for(let i=0;i<verts.length;i+=3)p.push([verts[i],verts[i+2]]);
+ p.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const half=ps=>{const h=[];for(const v of ps){while(h.length>1&&cross(h[h.length-2],h[h.length-1],v)<=1e-9)h.pop();h.push(v);}h.pop();return h;};
+ return half(p).concat(half(p.reverse()));
+}
+function generateBowl(lib,profile,name,bodyTone,inkTone,fontId,customFont){
+ return releaseLibrary(lib,keep=>{
+  const src=keep(stlSolid(lib,profile.stock)),shell=keep(stlSolid(lib,'bowl-shell.stl'));
+  validSolid(src);validSolid(shell);
+  const textShape=keep(new lib.CrossSection(sketchFont(profile,name,fontId,customFont),'NonZero'));
+  if(textShape.isEmpty()||textShape.area()<.1)throw Error('字形太細，無法製作。');
+  const textPrism=keep(keep(keep(textShape.extrude(52)).rotate([90,0,0])).translate([0,-58,0]));
+  const cutter=keep(textPrism.intersect(shell));validSolid(cutter);
+  const cut=keep(src.subtract(cutter));validSolid(cut);
+  const before=src.boundingBox(),after=cut.boundingBox();
+  for(let j=0;j<3;j++)if(Math.abs(after.min[j]-before.min[j])>.02||Math.abs(after.max[j]-before.max[j])>.02)
+   throw Error('碗座外形尺寸異常，已停止匯出。');
+  const removed=src.volume()-cut.volume(),mean=removed/textShape.area();
+  if(mean<profile.engraveDepth-.18||mean>profile.engraveDepth+.26)throw Error('凹刻碰到外緣或孔位，請縮短文字。');
+  if(cut.decompose().map(keep).filter(x=>x.volume()>.005).length!==1)
+   throw Error('凹刻後的上座未形成一個實體，已停止匯出。');
+  const thin=textShape.decompose().map(keep).some(x=>keep(x.offset(-.15,'Round',2,12)).isEmpty());
+  const ink=textShape.toPolygons(),plate=triangulated(cut);
+  return {id:'bowl',profile,name,mode:'engrave',color:bodyTone.key,ink:inkTone.key,bodyTone,inkTone,fontId,depth:profile.engraveDepth,plate,letter:null,assembled:null,
+   warnings:thin?['部分筆畫較細，請先確認切片再列印。']:[],
+   sketch:{plate:[hull2D(plate.verts)],ink,cut:ink}};
+ });
+}
+function bowlForPrint(mesh){
+ const top=mesh.bounds.max[2],v=mesh.verts.map((n,i)=>i%3===1?-n:i%3===2?top-n:n);
+ const bb=mesh.bounds;
+ return {...mesh,verts:v,bounds:{min:[bb.min[0],-bb.max[1],0],max:[bb.max[0],-bb.min[1],top-bb.min[2]]}};
+}
 export function printParts(item){
- const p=item.plate.bounds,w=p.max[0]-p.min[0];
- const y=42, center=118;
- const stock={title:item.profile.title+(item.mode==='fused'?'・牌身色':item.mode==='inlay'?'・字槽底件':'・凹刻底件'),mesh:item.plate,color:item.color,hex:item.bodyTone.hex,
+ const mesh=item.id==='bowl'?bowlForPrint(item.plate):item.plate;
+ const p=mesh.bounds;
+ const y=item.id==='bowl'?128-(p.max[1]-p.min[1])/2:42, center=item.id==='bowl'?128:118;
+ const stock={title:item.profile.title+(item.mode==='fused'?'・牌身色':item.mode==='inlay'?'・字槽底件':'・凹刻底件'),mesh,color:item.color,hex:item.bodyTone.hex,
   shift:[center-(p.min[0]+p.max[0])/2,y-p.min[1],-p.min[2]]};
  if(!item.letter)return [stock];
  if(item.mode==='fused')return [stock,{title:'文字色・'+item.name,mesh:item.assembled,color:item.ink,hex:item.inkTone.hex,shift:stock.shift}];
