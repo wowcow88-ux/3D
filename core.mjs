@@ -8,8 +8,8 @@ export const productProfiles=Object.freeze({
  ears:{title:'寵物吊牌・耳朵款',shape:'ears',stock:'ears-blank.stl',sample:'NANI',limits:[26.25,8.53],glyphY:-3.4453125,color:'almond',thickness:2.8,measures:'35 × 27.3 × 3.1 mm（含字）',n:20},
  round:{title:'寵物吊牌・圓弧款',shape:'round',stock:'round-blank.stl',sample:'JODO',limits:[23.296875,6.672],glyphY:-1.3125,color:'black',thickness:2.5,measures:'35 × 17.5 × 2.8 mm（含字）',n:20},
  arch:{title:'拱門高碗座 Ø140',shape:'arch',stock:'arch-blank.stl',sample:'Nani',limits:[60,13.97],glyphY:92.16,engraveDepth:1,color:'almond',thickness:126,measures:'140 mm 碗口規格・原立體拱門座',n:14},
- dual:{title:'雙石拼接碗',shape:'dual',sample:'NANI',sampleRight:'JODO',engraveDepth:.8,limits:[60,11.5],glyphY:41,color:'almond',thickness:90,measures:'110 mm 碗口規格・雙座分件',n:12},
- bowl:{title:'寵物碗・山稜高碗座',shape:'bowl',stock:'bowl-upper.stl',sample:'NANI',engraveDepth:.8,limits:[60,9.2],glyphY:77.6,color:'almond',thickness:60,measures:'上座約 178 × 179 × 60 mm',n:20},
+ dual:{title:'雙石拼接碗',shape:'dual',sample:'NANI',sampleRight:'JODO',colorRight:'green',engraveDepth:.8,limits:[60,11.5],glyphY:41,color:'almond',thickness:90,measures:'110 mm 碗口規格・雙座卡扣版',n:12},
+ bowl:{title:'寵物碗・山稜高碗座',shape:'bowl',stock:'bowl-upper.stl',sample:'NANI',engraveDepth:.8,limits:[60,9.2],glyphY:77.6,color:'almond',thickness:60,measures:'110 mm 內碗・上座約 178 × 179 × 60 mm',n:20},
  portrait:{title:'鏤空立座・底座',shape:'portrait',stock:'portrait-blank.stl',sample:'Forever love',limits:[130,8.5],glyphY:0,color:'white',thickness:12,measures:'155 × 36 × 12 mm',n:32}
 });
 export const inlaySpec=Object.freeze({depth:.60,gap:.20,letter:.90,proud:.30,engraving:.90});
@@ -45,10 +45,10 @@ function asset(key){
  return decoded.get(key);
 }
 export async function loadBowlAssets(){
- bowlAssets||=(await import('./bowl-assets.mjs')).default;
+ bowlAssets||=(await import('./bowl-assets.mjs?v=ridge110-loose-1')).default;
 }
 export async function loadDualAssets(){
- dualAssets||=(await import('./dual-assets.mjs')).default;
+ dualAssets||=(await import('./dual-assets.mjs?v=dual-snap-1')).default;
 }
 export async function loadArchAssets(){
  archAssets||=(await import('./arch-assets.mjs')).default;
@@ -162,10 +162,10 @@ function triangulated(solid){
 function validSolid(o){
  if(o.status()!=='NoError'||o.isEmpty()||!Number.isFinite(o.volume())||o.volume()<=0)throw Error('沒有通過封閉實體檢查，未匯出。');
 }
-export function generateProduct(lib,{profileId,text='',textRight='',color,inkColor='auto',mode,customFont,fontId=customFont?'local':'product'}){
+export function generateProduct(lib,{profileId,text='',textRight='',color,colorRight,inkColor='auto',mode,customFont,fontId=customFont?'local':'product'}){
  const p=productProfiles[profileId];
  if(!p)throw Error('找不到商品母版');
- if(p.shape==='dual')return generateDual(lib,p,text,textRight,color,fontId,customFont,mode);
+ if(p.shape==='dual')return generateDual(lib,p,text,textRight,color,colorRight,fontId,customFont,mode);
  const name=allowedText(p,text);
  mode=mode||(['bowl','arch'].includes(p.shape)?'engrave':p.shape==='portrait'?'inlay':'fused');
  if(!supportedFont(fontId))throw Error('請選擇字體。');
@@ -324,7 +324,7 @@ function dualName(value,side){
     /^\p{Unified_Ideograph}{1,5}$/u.test(v))return v;
  throw Error(side+'限 12 個英文字母／數字（含字間空格），或 5 個中文字；可留白。');
 }
-function generateDual(lib,profile,left,right,color,fontId,customFont,mode){
+function generateDual(lib,profile,left,right,color,colorRight,fontId,customFont,mode){
  if(mode&&mode!=='engrave')throw Error('雙石拼接碗只支援凹刻。');
  if(!supportedFont(fontId)||(fontId==='local'&&!customFont))
   throw Error('請選擇已載入的字體。');
@@ -332,7 +332,7 @@ function generateDual(lib,profile,left,right,color,fontId,customFont,mode){
  return releaseLibrary(lib,keep=>{
   const env=names.some(Boolean)?keep(stlSolid(lib,'dual-depth-envelope.stl')):null;
   const sides=names.map((name,i)=>{
-   const side=i?'右座':'左座',key=i?'right':'left',toneEntry=i?tone('green'):tone(color,profile.color);
+   const side=i?'右座':'左座',key=i?'right':'left',toneEntry=i?tone(colorRight,profile.colorRight):tone(color,profile.color);
    const src=keep(stlSolid(lib,'dual-'+key+'-blank.stl'));validSolid(src);
    let part=src,warnings=[];
    if(name){
@@ -363,8 +363,9 @@ function generateDual(lib,profile,left,right,color,fontId,customFont,mode){
 export function exportDualZip(item){
  if(item.id!=='dual'||item.sides.length!==2)throw Error('尚未完成左右座。');
  const files={};
- for(const s of item.sides)files['Dual_110_'+(s.key==='left'?'Left':'Right')+'_'+(s.name||'Blank')+'.3mf']=export3mf(s);
- files['README.txt']=strToU8('雙石拼接碗 110 mm｜0.8 mm 凹刻\nL 左座 '+(item.names[0]||'不刻字')+'\nR 右座 '+(item.names[1]||'不刻字')+'\n左右座分開切片，各自平底朝下。磁鐵槽、止滑凹槽、底座及內碗尺寸未改；此 ZIP 不含配件。\n');
+ for(const s of item.sides)files['Dual_110_Clip_'+(s.key==='left'?'Left':'Right')+'_'+(s.name||'Blank')+'.3mf']=export3mf(s);
+ const [left,right]=item.sides;
+ files['README.txt']=strToU8('雙石拼接碗 110 mm｜雙座卡扣版・0.8 mm 凹刻\nL 左座（公扣）'+(left.name||'不刻字')+'｜'+left.bodyTone.name+' '+left.bodyTone.hex+'\nR 右座（母槽）'+(right.name||'不刻字')+'｜'+right.bodyTone.name+' '+right.bodyTone.hex+'\nZIP 只有兩個 3MF 和此說明，兩件各自平底朝下。匯入切片軟體後，請分別選實際耗材；檔案色為顯示參考。沿側面接合，不需磁鐵或額外配件。右座母槽為較鬆版，兩孔直徑名義間隙 0.24 mm。首次請先試裝再強壓，接合鬆緊依耗材及列印公差而異。\n');
  return zipSync(files,{level:0});
 }
 export function printParts(item){
@@ -382,7 +383,7 @@ export function printParts(item){
 const xesc=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
 export function export3mf(item){
  const parts=printParts(item);
- const palette=parts.map((p,i)=>'<base name="'+xesc((i?'文字・':'牌身・')+(i?item.inkTone.name:item.bodyTone.name))+'" displaycolor="'+p.hex+'FF"/>').join('');
+ const palette=parts.map((p,i)=>'<base name="'+xesc((i?'文字・':item.id==='dual-side'?item.side+'・':'牌身・')+(i?item.inkTone.name:item.bodyTone.name))+'" displaycolor="'+p.hex+'FF"/>').join('');
  const res=parts.map((p,i)=>{
   const v=p.mesh.verts, t=p.mesh.tri;
   const vp=[],tp=[];

@@ -152,7 +152,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #strataPreview canvas{width:100%;height:clamp(67px,16vh,120px);display:block;object-fit:contain}
 #strataBowlLower[hidden]{display:none}
 #strataBowlLower{text-decoration:none}
-#strataDualRightRow[hidden]{display:none}
+#strataDualRightRow[hidden],#strataDualRightColorRow[hidden],#strataInkRow[hidden]{display:none}
 #strataPreview.strata-dual-preview{grid-template-columns:minmax(0,1fr)}
 #strataPreview.strata-dual-preview figure{overflow:hidden}
 #strataPreview.strata-dual-preview canvas{height:clamp(110px,24vh,160px)}
@@ -440,14 +440,15 @@ window.addEventListener('load',()=>setTimeout(()=>{
   </header>
   <div class="strata-panel-body">
    <div class="strata-options">
-    <label>商品款式<select id="strataProfile"><option value="ears">寵物吊牌・耳朵款</option><option value="round">寵物吊牌・圓弧款</option><option value="portrait">鏤空立座・底座</option><option value="bowl">寵物碗・山稜高碗座</option><option value="dual">雙石拼接碗・左右客製</option><option value="arch">拱門高碗座・Ø140</option></select></label>
+    <label>商品款式<select id="strataProfile"><option value="ears">寵物吊牌・耳朵款</option><option value="round">寵物吊牌・圓弧款</option><option value="portrait">鏤空立座・底座</option><option value="bowl">寵物碗・山稜高碗座・110 mm</option><option value="dual">雙石拼接碗・左右客製</option><option value="arch">拱門高碗座・Ø140</option></select></label>
     <label><span id="strataNameLabel">客製文字</span><input id="strataName" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40" value="NANI"></label>
     <label id="strataDualRightRow" hidden>右座名稱<input id="strataDualRight" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="留白不刻字"></label>
     <label>字體<select id="strataFontChoice"><option value="product">商品預設字體</option><option value="sans">思源黑體（粗）</option><option value="serif">思源宋體（粗）</option><optgroup label="英文字體（中文字用思源黑體）"><option value="portrait-english">立座同款｜DejaVu Serif 粗斜體</option><option value="condensed-english">窄版粗體｜Barlow Condensed</option><option value="mono-english">等寬粗體｜DejaVu Sans Mono</option><option value="hand-english">手寫粗體｜Caveat</option></optgroup><option value="local" disabled>我匯入的字型</option></select></label>
     <label>加工方式<select id="strataMode"><option value="fused">一體雙色｜字面微凸，不用黏</option><option value="inlay">半嵌字槽｜底件＋名字分開印</option><option value="engrave">純凹刻｜不黏字</option></select></label>
     <div class="strata-color-pair">
      <label><span id="strataStockColorTitle">牌身顏色</span><select id="strataColor"></select><input id="strataBodyHex" type="color" value="#d6b990" aria-label="自訂牌身顏色" hidden></label>
-     <label>文字顏色<select id="strataInk"></select><input id="strataInkHex" type="color" value="#272628" aria-label="自訂文字顏色" hidden></label>
+     <label id="strataInkRow">文字顏色<select id="strataInk"></select><input id="strataInkHex" type="color" value="#272628" aria-label="自訂文字顏色" hidden></label>
+     <label id="strataDualRightColorRow" hidden>右座顏色<select id="strataDualRightColor"></select><input id="strataDualRightHex" type="color" value="#6a8268" aria-label="自訂右座顏色" hidden></label>
     </div>
    </div>
    <details id="strataFontBox" class="strata-note"><summary>缺字？匯入自己的字型（選用）</summary><label>TTF／OTF <input id="strataFont" type="file" accept=".ttf,.otf"></label><button id="strataFontClear" class="pill light" type="button">使用內建字型</button><span id="strataFontStatus"></span></details>
@@ -456,7 +457,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
    <div id="strataResult" role="status" aria-live="polite" class="strata-result"></div>
   </div>
   <footer class="strata-panel-actions">
-   <a class="pill light" id="strataBowlLower" href="./assets/STRATA_Ridge_Lower_Vertical_Ribs.3mf" download hidden>下載原版下座</a>
+   <a class="pill light" id="strataBowlLower" href="./assets/STRATA_Ridge110_Lower_Vertical_Ribs.3mf" download hidden>下載匹配的 110 mm 下座</a>
    <button class="pill light" type="button" id="strataAdd" disabled>加入畫布</button>
    <button class="pill primary" type="button" id="strataDownload" disabled><svg class="i small"><use href="#ic-download"/></svg><span id="strataDownloadLabel">下載 3MF</span></button>
   </footer>
@@ -1706,7 +1707,7 @@ const makeStrataPanel=initStrataPanel=>initStrataPanel({addModels(parts){
 let strataPanelPromise;
 async function openStrataProducts(){
  hideMenu();mobileClose();
- if(!strataPanelPromise)strataPanelPromise=import('./panel.mjs').then(m=>makeStrataPanel(m.initStrataPanel)).catch(e=>{strataPanelPromise=null;throw e;});
+ if(!strataPanelPromise)strataPanelPromise=import('./panel.mjs?v=dual-snap-1').then(m=>makeStrataPanel(m.initStrataPanel)).catch(e=>{strataPanelPromise=null;throw e;});
  try{(await strataPanelPromise).open();}
  catch(e){notify('無法載入商品客製工具：'+e.message);}
 }
