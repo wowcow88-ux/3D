@@ -117,7 +117,7 @@ function getFont(fam){
  return fontCache[fam];
 }
 function sketchFont(profile,text,fontId,customFont){
- const def=['portrait','arch'].includes(profile.shape)?'strata-serif.ttf':'strata-sans.ttf';
+ const def=['portrait','arch','ears','round'].includes(profile.shape)?'strata-serif.ttf':'strata-sans.ttf';
  const regular=fontId==='local'?customFont:getFont(fontId==='serif'?'strata-tc-serif':fontId==='sans'?'strata-tc':englishFonts[fontId]||def);
  const paths=[],commands=[],missing=new Set();
  let x=0;
@@ -162,11 +162,18 @@ function triangulated(solid){
 function validSolid(o){
  if(o.status()!=='NoError'||o.isEmpty()||!Number.isFinite(o.volume())||o.volume()<=0)throw Error('沒有通過封閉實體檢查，未匯出。');
 }
-export function generateProduct(lib,{profileId,text='',textRight='',color,colorRight,inkColor='auto',mode,customFont,fontId=customFont?'local':'product'}){
+export function tagPhone(input){
+ const s=String(input??'').trim();
+ if(!s)return '';
+ if(!/^(?:09[0-9]{8}|09-[0-9]{3}-[0-9]{5})$/.test(s))throw Error('手機號格式請填 0912345678 或 09-123-45678。');
+ const d=s.replaceAll('-','');return d.slice(0,2)+'-'+d.slice(2,5)+'-'+d.slice(5);
+}
+export function generateProduct(lib,{profileId,text='',textRight='',phone='',color,colorRight,inkColor='auto',mode,customFont,fontId=customFont?'local':'product'}){
  const p=productProfiles[profileId];
  if(!p)throw Error('找不到商品母版');
  if(p.shape==='dual')return generateDual(lib,p,text,textRight,color,colorRight,fontId,customFont,mode);
  const name=allowedText(p,text);
+ const mobile=['ears','round'].includes(p.shape)?tagPhone(phone):'';
  mode=mode||(['bowl','arch'].includes(p.shape)?'engrave':p.shape==='portrait'?'inlay':'fused');
  if(!supportedFont(fontId))throw Error('請選擇字體。');
  if(fontId==='local'&&!customFont)throw Error('請先匯入字型，或切換到內建字體。');
@@ -190,10 +197,15 @@ export function generateProduct(lib,{profileId,text='',textRight='',color,colorR
   const originalPreset=isBase&&name==='Forever love'&&['product','portrait-english'].includes(fontId);
   const old=originalPreset&&mode==='engrave';
   const legacy=originalPreset?keep(stlSolid(lib,'portrait-original.stl')):null;
-  const sampleSTL=(p.shape==='ears'&&name==='NANI')?'nani-original.stl':(p.shape==='round'&&name==='JODO')?'jodo-original.stl':(p.shape==='ears'&&name==='娜妮')?'nani-zh35.stl':(p.shape==='round'&&name==='啾豆')?'jodo-zh35.stl':'';
-  const rawGlyphs=sampleSTL&&fontId==='product'?keep(stlSolid(lib,sampleSTL)):null;
-  const exactGlyphs=rawGlyphs?(sampleSTL.endsWith('zh35.stl')?rawGlyphs:keep(rawGlyphs.scale(scale35))):null;
-  let textShape=exactGlyphs?keep(exactGlyphs.slice(.45)):originalPreset?keep(keep(keep(keep(keep(src.subtract(legacy)).rotate([-90,0,0])).slice(-.35)).translate([-77.5,-6])).intersect(keep(lib.CrossSection.square([100,10.2],true)))):keep(new lib.CrossSection(sketchFont(p,name,fontId,customFont),'NonZero'));
+  const field=mobile?{...p,limits:[p.limits[0],p.shape==='ears'?6.1:5.25],glyphY:p.glyphY+1.65}:p;
+  let textShape=originalPreset?keep(keep(keep(keep(keep(src.subtract(legacy)).rotate([-90,0,0])).slice(-.35)).translate([-77.5,-6])).intersect(keep(lib.CrossSection.square([100,10.2],true)))):keep(new lib.CrossSection(sketchFont(field,name,fontId,customFont),'NonZero'));
+  if(mobile){
+   const phoneField={shape:'phone',limits:[p.shape==='ears'?23.7:23.35,2.75],glyphY:p.glyphY-(p.shape==='ears'?4:3.1)};
+   const digits=keep(new lib.CrossSection(sketchFont(phoneField,mobile,'product',null),'NonZero'));
+   const heavy=keep(digits.offset(.045,'Round',2,12));
+   if(keep(textShape.intersect(heavy)).area()>.001)throw Error('名稱與手機號重疊，請縮短名稱。');
+   textShape=keep(textShape.add(heavy));
+  }
   if(textShape.area()<=.10)throw Error('字形太細，無法製作。');
   const eroded=keep(textShape.offset(-.155,'Round',2,12));
   const warnings=[];
@@ -203,7 +215,7 @@ export function generateProduct(lib,{profileId,text='',textRight='',color,colorR
    warnings.push('字較細：請先確認切片沒有斷筆，再試印。');
   let letter=null;
   if(mode!=='engrave'){
-   letter=exactGlyphs||keep(textShape.extrude(inlaySpec.letter));
+   letter=keep(textShape.extrude(inlaySpec.letter));
    validSolid(letter);
   }
   const shape=mode==='inlay'?keep(textShape.offset(inlaySpec.gap,'Round',2,24)):textShape;
@@ -246,7 +258,7 @@ export function generateProduct(lib,{profileId,text='',textRight='',color,colorR
   }
   const stockFace=isBase?keep(keep(src.rotate([-90,0,0])).slice(-.75)):keep(src.slice(p.thickness-.15));
   return {
-   id:profileId,profile:p,name,mode,color,ink:inkTone.key,bodyTone,inkTone,fontId,depth,warnings,old,
+   id:profileId,profile:p,name,phone:mobile,mode,color,ink:inkTone.key,bodyTone,inkTone,fontId,depth,warnings,old,
    plate:triangulated(plate),letter:letter?triangulated(letter):null,assembled:insert?triangulated(insert):null,
    // Stage contours use the same textShape / cavity paths as their exported solids.
    sketch:{plate:stockFace.toPolygons(),ink:keep(textShape.translate(isBase?[77.5,6]:[0,0])).toPolygons(),cut:keep(shape.translate(isBase?[77.5,6]:[0,0])).toPolygons()},

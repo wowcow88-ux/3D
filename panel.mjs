@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
-import {loadKernel,loadBowlAssets,loadDualAssets,loadArchAssets,loadEnglishFont,exportDualZip,parseLocalFont,generateProduct,export3mf,printParts,productProfiles,tones,chooseInk} from './core.mjs?v=bowl-engraving-1mm-shadow';
+import {loadKernel,loadBowlAssets,loadDualAssets,loadArchAssets,loadEnglishFont,exportDualZip,parseLocalFont,generateProduct,export3mf,printParts,productProfiles,tones,chooseInk} from './core.mjs?v=tag-phone-lower-v2';
 export function initStrataPanel({addModels,onClose}){
  const el=id=>document.getElementById(id);
  const dialog=el('strataProductModal'),profile=el('strataProfile'),name=el('strataName'),mode=el('strataMode'),color=el('strataColor'),status=el('strataResult'),prev=el('strataPreview'),note=el('strataNote'),down=el('strataDownload'),add=el('strataAdd');
+ const phone=el('strataPhone');
  const nameRight=el('strataDualRight'),colorRight=el('strataDualRightColor'),rightHex=el('strataDualRightHex');
  const dualState={leftChoice:'almond',leftHex:'#d6b990',rightChoice:'green',rightHex:'#6a8268'};
  const inkChoice=el('strataInk'),bodyHex=el('strataBodyHex'),inkHex=el('strataInkHex'),fontChoice=el('strataFontChoice');
@@ -30,7 +31,7 @@ export function initStrataPanel({addModels,onClose}){
   const details=productProfiles[profile.value];
   note.textContent=details.measures+'｜'+(details.shape==='arch'?'拱門正面凹刻 1 mm；可留白不刻字。碗槽、取碗孔與止滑孔維持原尺寸。':details.shape==='dual'?'左右各自配色、刻字或留白。每側限 12 個英數字元（含空格）或 5 個中文字。左公扣、右母槽（較鬆版），兩座可直接拼合，不必裝磁鐵。':details.shape==='bowl'?'只有文字凹刻；保留兩側膠囊取碗孔。110 mm 版上座四孔採較鬆配合，下座卡榫不改；請下載匹配的 110 mm 下座，不要混用舊版。':details.shape==='portrait'?'保留原版長槽；不包含人像主體。':'保留商品圓角與吊孔。字面及底色依圖示分配。');
  };
- const key=()=>[profile.value,name.value,profile.value==='dual'?nameRight.value:'',mode.value,bodyValue(),profile.value==='dual'?rightValue():'',inkValue(),fontChoice.value,fontRevision].join('\u0000');
+ const key=()=>[profile.value,name.value,phone.value,profile.value==='dual'?nameRight.value:'',mode.value,bodyValue(),profile.value==='dual'?rightValue():'',inkValue(),fontChoice.value,fontRevision].join('\u0000');
  function showSvg(first){
   const fig=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=result.id==='arch'?(result.name?'正面文字輪廓':'原版無字外形'):result.id==='bowl'?'正面文字輪廓':first?'成品正面示意':result.mode==='fused'?'雙色嵌合輪廓':result.letter?'字槽對位示意':'底件凹刻';
   const svg=document.createElementNS(svgNS,'svg');svg.setAttribute('role','img');svg.setAttribute('aria-label',cap.textContent);
@@ -141,7 +142,7 @@ export function initStrataPanel({addModels,onClose}){
  async function generate(){
   const k=key(),version=++counter;result=null;down.disabled=add.disabled=true;status.dataset.error='no';
   desc();status.textContent='正在驗證母版、計算字槽…';
-  const ui={profileId:profile.value,text:name.value,textRight:nameRight.value,color:bodyValue(),colorRight:profile.value==='dual'?rightValue():undefined,inkColor:inkValue(),mode:mode.value,fontId:fontChoice.value,customFont};
+  const ui={profileId:profile.value,text:name.value,phone:phone.value,textRight:nameRight.value,color:bodyValue(),colorRight:profile.value==='dual'?rightValue():undefined,inkColor:inkValue(),mode:mode.value,fontId:fontChoice.value,customFont};
   try{
    const [lib]=await Promise.all([loadKernel(),ui.profileId==='bowl'?loadBowlAssets():ui.profileId==='dual'?loadDualAssets():ui.profileId==='arch'?loadArchAssets():null,loadEnglishFont(ui.fontId)]);
    if(version!==counter||key()!==k)return;
@@ -173,11 +174,13 @@ export function initStrataPanel({addModels,onClose}){
   el('strataDualRightRow').hidden=!isDual;
   el('strataDualRightColorRow').hidden=!isDual;
   el('strataInkRow').hidden=isDual;
+  el('strataPhoneRow').hidden=!['ears','round'].includes(p.shape);
   el('strataNameLabel').textContent=isDual?'左座名稱':'客製文字';
   el('strataDownloadLabel').textContent=isDual?'下載左右座 ZIP':'下載 3MF';
   el('strataStockColorTitle').textContent=isDual?'左座顏色':isBowl?'上座顏色':'牌身顏色';
   if(setName){
    name.value=isBase?'':p.sample;
+   phone.value='';
    nameRight.value=isDual?p.sampleRight:'';
    mode.value=isBowl||isDual||isArch?'engrave':isBase?'inlay':'fused';
    color.value=isDual?dualState.leftChoice:p.color;
@@ -194,7 +197,7 @@ export function initStrataPanel({addModels,onClose}){
  }
  profile.onchange=()=>{bowlCloseUp=false;updateProfile(true);desc();queue();};
  for(const input of [name,nameRight]){input.addEventListener('compositionstart',()=>{composing=true;queue();});input.addEventListener('compositionend',()=>{composing=false;queue();});}
- nameRight.oninput=queue;
+ nameRight.oninput=phone.oninput=queue;
  name.oninput=queue;mode.onchange=queue;color.onchange=queue;colorRight.onchange=queue;inkChoice.onchange=queue;fontChoice.onchange=queue;
  bodyHex.oninput=queue;rightHex.oninput=queue;inkHex.oninput=queue;
  const file=el('strataFont'),fontStatus=el('strataFontStatus');

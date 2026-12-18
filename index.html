@@ -152,7 +152,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #strataPreview canvas{width:100%;height:clamp(67px,16vh,120px);display:block;object-fit:contain}
 #strataBowlLower[hidden]{display:none}
 #strataBowlLower{text-decoration:none}
-#strataDualRightRow[hidden],#strataDualRightColorRow[hidden],#strataInkRow[hidden]{display:none}
+#strataDualRightRow[hidden],#strataDualRightColorRow[hidden],#strataInkRow[hidden],#strataPhoneRow[hidden]{display:none}
 #strataPreview.strata-dual-preview{grid-template-columns:minmax(0,1fr)}
 #strataPreview.strata-dual-preview figure{overflow:hidden}
 #strataPreview.strata-dual-preview canvas{height:clamp(110px,24vh,160px)}
@@ -442,6 +442,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
    <div class="strata-options">
     <label>商品款式<select id="strataProfile"><option value="ears">寵物吊牌・耳朵款</option><option value="round">寵物吊牌・圓弧款</option><option value="portrait">鏤空立座・底座</option><option value="bowl">寵物碗・山稜高碗座・110 mm</option><option value="dual">雙石拼接碗・左右客製</option><option value="arch">拱門高碗座・Ø140</option></select></label>
     <label><span id="strataNameLabel">客製文字</span><input id="strataName" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40" value="NANI"></label>
+    <label id="strataPhoneRow" hidden>手機號（選填）<input id="strataPhone" inputmode="tel" autocomplete="off" maxlength="12" placeholder="09-123-45678"><small>不填則只印名字</small></label>
     <label id="strataDualRightRow" hidden>右座名稱<input id="strataDualRight" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="留白不刻字"></label>
     <label>字體<select id="strataFontChoice"><option value="product">商品預設字體</option><option value="sans">思源黑體（粗）</option><option value="serif">思源宋體（粗）</option><optgroup label="英文字體（中文字用思源黑體）"><option value="portrait-english">立座同款｜DejaVu Serif 粗斜體</option><option value="condensed-english">窄版粗體｜Barlow Condensed</option><option value="mono-english">等寬粗體｜DejaVu Sans Mono</option><option value="hand-english">手寫粗體｜Caveat</option></optgroup><option value="local" disabled>我匯入的字型</option></select></label>
     <label>加工方式<select id="strataMode"><option value="fused">一體雙色｜字面微凸，不用黏</option><option value="inlay">半嵌字槽｜底件＋名字分開印</option><option value="engrave">純凹刻｜不黏字</option></select></label>
@@ -1707,7 +1708,7 @@ const makeStrataPanel=initStrataPanel=>initStrataPanel({addModels(parts){
 let strataPanelPromise;
 async function openStrataProducts(){
  hideMenu();mobileClose();
- if(!strataPanelPromise)strataPanelPromise=import('./panel.mjs?v=bowl-engraving-1mm-shadow').then(m=>makeStrataPanel(m.initStrataPanel)).catch(e=>{strataPanelPromise=null;throw e;});
+ if(!strataPanelPromise)strataPanelPromise=import('./panel.mjs?v=tag-phone-lower-v2').then(m=>makeStrataPanel(m.initStrataPanel)).catch(e=>{strataPanelPromise=null;throw e;});
  try{(await strataPanelPromise).open();}
  catch(e){notify('無法載入商品客製工具：'+e.message);}
 }
