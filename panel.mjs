@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
-import {loadKernel,loadBowlAssets,loadDualAssets,exportDualZip,parseLocalFont,generateProduct,export3mf,printParts,productProfiles,tones,chooseInk} from './core.mjs';
+import {loadKernel,loadBowlAssets,loadDualAssets,loadArchAssets,loadEnglishFont,exportDualZip,parseLocalFont,generateProduct,export3mf,printParts,productProfiles,tones,chooseInk} from './core.mjs';
 export function initStrataPanel({addModels,onClose}){
  const el=id=>document.getElementById(id);
  const dialog=el('strataProductModal'),profile=el('strataProfile'),name=el('strataName'),mode=el('strataMode'),color=el('strataColor'),status=el('strataResult'),prev=el('strataPreview'),note=el('strataNote'),down=el('strataDownload'),add=el('strataAdd');
@@ -22,15 +22,16 @@ export function initStrataPanel({addModels,onClose}){
  const dataPath=polys=>polys.map(p=>p.length?'M'+p.map(c=>c[0].toFixed(4)+','+(-c[1]).toFixed(4)).join(' L')+'Z':'').join(' ');
  const desc=()=>{
   const details=productProfiles[profile.value];
-  note.textContent=details.measures+'｜'+(details.shape==='dual'?'左右可分別刻字或留白。每側限 12 個英數字元（含空格）或 5 個中文字；底座分盤列印。':details.shape==='bowl'?'只有文字凹刻；膠囊取碗孔與四點卡榫不變。上座與原版直紋下座分開列印。':details.shape==='portrait'?'保留原版長槽；不包含人像主體。':'保留商品圓角與吊孔。字面及底色依圖示分配。');
+  note.textContent=details.measures+'｜'+(details.shape==='arch'?'拱門正面凹刻 1 mm；可留白不刻字。碗槽、取碗孔與止滑孔維持原尺寸。':details.shape==='dual'?'左右可分別刻字或留白。每側限 12 個英數字元（含空格）或 5 個中文字；底座分盤列印。':details.shape==='bowl'?'只有文字凹刻；膠囊取碗孔與四點卡榫不變。上座與原版直紋下座分開列印。':details.shape==='portrait'?'保留原版長槽；不包含人像主體。':'保留商品圓角與吊孔。字面及底色依圖示分配。');
  };
  const key=()=>[profile.value,name.value,profile.value==='dual'?nameRight.value:'',mode.value,bodyValue(),inkValue(),fontChoice.value,fontRevision].join('\u0000');
  function showSvg(first){
-  const fig=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=result.id==='bowl'?'正面文字輪廓':first?'成品正面示意':result.mode==='fused'?'雙色嵌合輪廓':result.letter?'字槽對位示意':'底件凹刻';
+  const fig=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=result.id==='arch'?(result.name?'正面文字輪廓':'原版無字外形'):result.id==='bowl'?'正面文字輪廓':first?'成品正面示意':result.mode==='fused'?'雙色嵌合輪廓':result.letter?'字槽對位示意':'底件凹刻';
   const svg=document.createElementNS(svgNS,'svg');svg.setAttribute('role','img');svg.setAttribute('aria-label',cap.textContent);
-  const stk=(result.id==='bowl'?result.sketch.cut:result.sketch.plate).flat();
+  const detail=(result.id==='bowl'||result.id==='arch')&&result.sketch.cut.length;
+  const stk=(detail?result.sketch.cut:result.sketch.plate).flat();
   const x1=Math.min(...stk.map(x=>x[0])),x2=Math.max(...stk.map(x=>x[0])),y1=Math.min(...stk.map(x=>x[1])),y2=Math.max(...stk.map(x=>x[1]));
-  const pad=result.id==='bowl'?Math.max(4,(x2-x1)*.10):(x2-x1)*.055;
+  const pad=detail?Math.max(4,(x2-x1)*.10):(x2-x1)*.055;
   svg.setAttribute('viewBox',[x1-pad,-y2-pad,x2-x1+2*pad,y2-y1+2*pad].join(' '));
   function path(polys,fill,stroke='',width=0){
    const p=document.createElementNS(svgNS,'path');p.setAttribute('d',dataPath(polys));p.setAttribute('fill-rule','evenodd');p.setAttribute('fill',fill);
@@ -38,13 +39,13 @@ export function initStrataPanel({addModels,onClose}){
    svg.append(p);
   }
   const material=result.bodyTone.hex,ink=result.inkTone.hex;
-  if(result.id==='bowl'){
+  if(detail){
    // Uniform face behind the close-up, with no outline outside the cropped view.
    path([[[x1-pad,y1-pad],[x2+pad,y1-pad],[x2+pad,y2+pad],[x1-pad,y2+pad]]],material);
   }else path(result.sketch.plate,material,result.color==='black'?'#201918':'#a28c76',.23);
   // The outline card shows the exact cut region; a stroke would add width outside the glyphs.
   path(result.sketch.cut,result.color==='black'?'#151313':result.color==='white'?'#c9beb1':'#ad9273',
-       result.id==='bowl'?'':result.color==='black'?'#594b43':'#8d755b',result.id==='bowl'?0:.12);
+       detail?'':result.color==='black'?'#594b43':'#8d755b',detail?0:.12);
   if(first&&result.letter)path(result.sketch.ink,ink);
   fig.append(svg,cap);return fig;
  }
@@ -53,29 +54,44 @@ export function initStrataPanel({addModels,onClose}){
   try{
    bowlRenderer||=new THREE.WebGLRenderer({antialias:true,alpha:true});
    bowlRenderer.setSize(450,280,false);
-   const scene=new THREE.Scene(),focus=new THREE.Vector3(0,bowlCloseUp?-81:0,bowlCloseUp?78:71);
+   const arch=result.id==='arch',scene=new THREE.Scene();
+   const focus=new THREE.Vector3(0,bowlCloseUp?(arch?-78:-81):0,bowlCloseUp?(arch?92:78):(arch?65:71));
    const aspect=450/280;
    const glyphXs=result.sketch.cut.flat().map(p=>p[0]);
    const span=Math.max(48,Math.max(...glyphXs)-Math.min(...glyphXs)+15);
    const camera=bowlCloseUp?new THREE.OrthographicCamera(-span/2,span/2,span/aspect/2,-span/aspect/2,1,1600):new THREE.PerspectiveCamera(32,aspect,1,1600);
-   if(bowlCloseUp)camera.position.set(27,-205,97);else camera.position.set(110,-320,181);
+   if(arch){if(bowlCloseUp)camera.position.set(6,-205,108);else camera.position.set(47,-330,158);}
+   else if(bowlCloseUp)camera.position.set(27,-205,97);else camera.position.set(110,-320,181);
    camera.up.set(0,0,1);camera.lookAt(focus);
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(result.plate.verts,3));g.setIndex(result.plate.tri);
-   const clean=toCreasedNormals(g,.30),m=new THREE.MeshStandardMaterial({color:result.bodyTone.hex,roughness:.67});
+   const clean=toCreasedNormals(g,.30);
+   if(arch&&result.name){
+    const a=clean.getAttribute('position'),rgb=new Float32Array(a.count*3).fill(1);
+    for(let v=0;v<a.count;v+=3){
+     const x=(a.getX(v)+a.getX(v+1)+a.getX(v+2))/3;
+     const y=(a.getY(v)+a.getY(v+1)+a.getY(v+2))/3;
+     const z=(a.getZ(v)+a.getZ(v+1)+a.getZ(v+2))/3;
+     if(Math.abs(x)>30.1||z<85.0||z>99.3)continue;
+     const t=(z-84)/15,rx=z<=99?83.25-1.8*t:81.45-(z-99)*1.4/13,ry=z<=99?80.3-1.15*t:79.15-(z-99)*1.15/13,recess=y+ry*Math.sqrt(1-x*x/(rx*rx));
+     if(recess>.23&&recess<1.2)rgb.fill(.34,v*3,(v+3)*3);
+    }
+    clean.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+   }
+   const m=new THREE.MeshStandardMaterial({color:result.bodyTone.hex,roughness:.67,vertexColors:arch&&!!result.name});
    scene.add(new THREE.Mesh(clean,m));scene.add(new THREE.HemisphereLight(0xfffbf7,0xb5a89b,bowlCloseUp?1.35:2.5));
    const light=new THREE.DirectionalLight(0xfff7ec,bowlCloseUp?3.3:2.3);
    if(bowlCloseUp)light.position.set(-260,-120,148);else light.position.set(-130,-120,240);
    scene.add(light);
    try{
     bowlRenderer.render(scene,camera);
-    const fig=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=bowlCloseUp?'凹刻模型近照':'上座模型預覽';
+    const fig=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=bowlCloseUp?'凹刻模型近照':arch?'拱門碗座模型預覽':'上座模型預覽';
     const canvas=document.createElement('canvas');canvas.width=450;canvas.height=280;canvas.setAttribute('role','img');canvas.setAttribute('aria-label',cap.textContent);
     canvas.getContext('2d').drawImage(bowlRenderer.domElement,0,0);
     const toggle=document.createElement('button');
     toggle.type='button';toggle.className='pill light strata-bowl-view-toggle';
-    toggle.id='strataBowlPreviewZoom';toggle.setAttribute('aria-pressed',String(bowlCloseUp));toggle.textContent=bowlCloseUp?'看上座全貌':'近看凹刻';
-    toggle.onclick=()=>{if(result?.id!=='bowl')return;bowlCloseUp=!bowlCloseUp;fig.replaceWith(showBowl());el('strataBowlPreviewZoom')?.focus({preventScroll:true});};
-    fig.append(canvas,cap,toggle);return fig;
+    toggle.id='strataBowlPreviewZoom';toggle.setAttribute('aria-pressed',String(bowlCloseUp));toggle.textContent=bowlCloseUp?(arch?'看碗座全貌':'看上座全貌'):'近看凹刻';
+    toggle.onclick=()=>{if(!['bowl','arch'].includes(result?.id))return;bowlCloseUp=!bowlCloseUp;fig.replaceWith(showBowl());el('strataBowlPreviewZoom')?.focus({preventScroll:true});};
+    fig.append(canvas,cap);if(result.name)fig.append(toggle);return fig;
    }finally{clean.dispose();g.dispose();m.dispose();}
   }catch{ return showSvg(true); }
  }
@@ -123,12 +139,12 @@ export function initStrataPanel({addModels,onClose}){
   desc();status.textContent='正在驗證母版、計算字槽…';
   const ui={profileId:profile.value,text:name.value,textRight:nameRight.value,color:bodyValue(),inkColor:inkValue(),mode:mode.value,fontId:fontChoice.value,customFont};
   try{
-   const [lib]=await Promise.all([loadKernel(),ui.profileId==='bowl'?loadBowlAssets():ui.profileId==='dual'?loadDualAssets():null]);
+   const [lib]=await Promise.all([loadKernel(),ui.profileId==='bowl'?loadBowlAssets():ui.profileId==='dual'?loadDualAssets():ui.profileId==='arch'?loadArchAssets():null,loadEnglishFont(ui.fontId)]);
    if(version!==counter||key()!==k)return;
    const r=generateProduct(lib,ui);
    if(version!==counter||key()!==k)return;
-   result=r;last=k;if(r.id==='dual')prev.replaceChildren(showDual());else prev.replaceChildren(r.id==='bowl'?showBowl():showSvg(true),showSvg(false));
-   status.textContent=(r.id==='dual'?'凹刻約 0.8 mm；ZIP 內含分開列印的左、右座 3MF。':r.mode==='fused'?'一個成品、兩個顏色零件。字嵌入 0.60 mm，表面凸出約 0.30 mm。不需膠黏。請用本視窗下載 3MF，保留兩色對位。':r.letter?'字槽深 0.60 mm，單邊間隙 0.20 mm，字面微凸約 0.30 mm。':r.id==='bowl'?('凹刻約 '+r.depth.toFixed(2)+' mm，只刻文字輪廓。上座 3MF 已擺成碗口朝下。'):'凹刻深 0.90 mm，單一底件。')+(r.warnings.length?' '+r.warnings.join(' '):'');
+   result=r;last=k;if(r.id==='dual')prev.replaceChildren(showDual());else prev.replaceChildren(['bowl','arch'].includes(r.id)?showBowl():showSvg(true),showSvg(false));
+   status.textContent=(r.id==='arch'?(r.name?'正面凹刻 1.00 mm，只刻文字輪廓。3MF 已平底朝下。':'無文字，3MF 為原版碗座，平底朝下。'):r.id==='dual'?'凹刻約 0.8 mm；ZIP 內含分開列印的左、右座 3MF。':r.mode==='fused'?'一個成品、兩個顏色零件。字嵌入 0.60 mm，表面凸出約 0.30 mm。不需膠黏。請用本視窗下載 3MF，保留兩色對位。':r.letter?'字槽深 0.60 mm，單邊間隙 0.20 mm，字面微凸約 0.30 mm。':r.id==='bowl'?('凹刻約 '+r.depth.toFixed(2)+' mm，只刻文字輪廓。上座 3MF 已擺成碗口朝下。'):'凹刻深 0.90 mm，單一底件。')+(r.warnings.length?' '+r.warnings.join(' '):'');
    status.dataset.error='no';down.disabled=false;
    add.disabled=r.mode==='fused'||r.id==='dual';add.title=r.id==='dual'?'左右座需分開列印，請下載 ZIP。':r.mode==='fused'?'直接下載 3MF 才能保留兩色對位。':'加入畫布';
   }catch(e){
@@ -142,13 +158,13 @@ export function initStrataPanel({addModels,onClose}){
  }
  const fusedOption=mode.querySelector('option[value="fused"]');
  function updateProfile(setName=false){
-  const p=productProfiles[profile.value],isBase=p.shape==='portrait',isBowl=p.shape==='bowl',isDual=p.shape==='dual';
-  fusedOption.disabled=fusedOption.hidden=isBase||isBowl||isDual;
+  const p=productProfiles[profile.value],isBase=p.shape==='portrait',isBowl=p.shape==='bowl',isDual=p.shape==='dual',isArch=p.shape==='arch';
+  fusedOption.disabled=fusedOption.hidden=isBase||isBowl||isDual||isArch;
   const inlay=mode.querySelector('option[value="inlay"]');
-  inlay.hidden=inlay.disabled=isBowl||isDual;
-  mode.disabled=isBowl||isDual;
+  inlay.hidden=inlay.disabled=isBowl||isDual||isArch;
+  mode.disabled=isBowl||isDual||isArch;
   el('strataBowlLower').hidden=!isBowl;
-  prev.classList.toggle('strata-bowl-preview',isBowl);
+  prev.classList.toggle('strata-bowl-preview',isBowl||isArch);
   prev.classList.toggle('strata-dual-preview',isDual);
   el('strataDualRightRow').hidden=!isDual;
   el('strataNameLabel').textContent=isDual?'左座名稱':'客製文字';
@@ -157,12 +173,12 @@ export function initStrataPanel({addModels,onClose}){
   if(setName){
    name.value=isBase?'':p.sample;
    nameRight.value=isDual?p.sampleRight:'';
-   mode.value=isBowl||isDual?'engrave':isBase?'inlay':'fused';
+   mode.value=isBowl||isDual||isArch?'engrave':isBase?'inlay':'fused';
    color.value=p.color;inkChoice.value='auto';
-  }else if(isBowl||isDual)mode.value='engrave';
+  }else if(isBowl||isDual||isArch)mode.value='engrave';
   else if(isBase&&mode.value==='fused')mode.value='inlay';
   name.maxLength=p.n*2;
-  name.placeholder=isDual?'留白不刻字':isBase?'留空：Forever love':'例如 娜妮 ♥、JODO + 7';
+  name.placeholder=isDual||isArch?'留白不刻字':isBase?'留空：Forever love':'例如 娜妮 ♥、JODO + 7';
  }
  profile.onchange=()=>{bowlCloseUp=false;updateProfile(true);desc();queue();};
  for(const input of [name,nameRight]){input.addEventListener('compositionstart',()=>{composing=true;queue();});input.addEventListener('compositionend',()=>{composing=false;queue();});}
@@ -188,8 +204,8 @@ export function initStrataPanel({addModels,onClose}){
  dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close();}});
  down.onclick=()=>{if(!result||key()!==last)return;
   const p=result,isDual=p.id==='dual',b=new Blob([isDual?exportDualZip(p):export3mf(p)],{type:isDual?'application/zip':'model/3mf'}),u=URL.createObjectURL(b),a=document.createElement('a');
-  const kind=p.id==='bowl'?'山稜高碗座上座':p.id==='portrait'?'鏤空立座底座':p.id==='ears'?'耳朵款':'圓弧款';
-  a.href=u;a.download=isDual?'雙石拼接碗_110mm_左右座.zip':kind+'_'+p.name.replace(/[<>:\x22/\\|?*]/g,'_')+'_'+(p.mode==='fused'?'一體雙色':p.letter?'半嵌分件':'純凹刻')+'.3mf';a.click();
+  const kind=p.id==='arch'?'拱門高碗座_140mm':p.id==='bowl'?'山稜高碗座上座':p.id==='portrait'?'鏤空立座底座':p.id==='ears'?'耳朵款':'圓弧款';
+  a.href=u;a.download=isDual?'雙石拼接碗_110mm_左右座.zip':kind+'_'+(p.name||'無字').replace(/[<>:\x22/\\|?*]/g,'_')+'_'+(p.mode==='fused'?'一體雙色':p.letter?'半嵌分件':'純凹刻')+'.3mf';a.click();
   setTimeout(()=>URL.revokeObjectURL(u),5000);
  };
  add.onclick=()=>{if(!result||key()!==last||result.mode==='fused'||result.id==='dual')return;if(addModels(printParts(result)))close();};

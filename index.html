@@ -374,6 +374,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <div class="printer-field"><label for="stampFace">擺放表面</label><select id="stampFace"><option value="front">正面（−Y）</option><option value="bottom">底面（−Z）</option><option value="top">頂面（＋Z）</option><option value="back">背面（＋Y）</option></select></div>
       <div class="printer-field"><label for="textHeight">圖案高度（mm）</label><input id="textHeight" type="number" value="7" min="1" max="100" step=".1"></div>
       <div class="printer-field"><label for="textDepth">凸起／刻入深度（mm）</label><input id="textDepth" type="number" value=".8" min=".2" max="8" step=".1"></div>
+      <div class="printer-field" id="stampTypefaceWrap"><label for="textTypeface">字體</label><select id="textTypeface"><option value="system">系統字體（預設）</option><optgroup label="英文字體（中文字用思源黑體）"><option value="portrait-english">立座同款｜DejaVu Serif 粗斜體</option><option value="condensed-english">窄版粗體｜Barlow Condensed</option><option value="mono-english">等寬粗體｜DejaVu Sans Mono</option><option value="hand-english">手寫粗體｜Caveat</option></optgroup></select></div>
       <div class="printer-field" id="stampWeightWrap"><label for="textWeight">字型粗細</label><select id="textWeight"><option value="700">粗體</option><option value="500">一般</option></select></div>
       <div class="printer-field"><label for="stampX">左右偏移（mm）</label><input id="stampX" type="number" value="0" step=".1"></div>
       <div class="printer-field"><label for="stampY">上下偏移（mm）</label><input id="stampY" type="number" value="0" step=".1"></div>
@@ -439,10 +440,10 @@ window.addEventListener('load',()=>setTimeout(()=>{
   </header>
   <div class="strata-panel-body">
    <div class="strata-options">
-    <label>商品款式<select id="strataProfile"><option value="ears">寵物吊牌・耳朵款</option><option value="round">寵物吊牌・圓弧款</option><option value="portrait">鏤空立座・底座</option><option value="bowl">寵物碗・山稜高碗座</option><option value="dual">雙石拼接碗・左右客製</option></select></label>
+    <label>商品款式<select id="strataProfile"><option value="ears">寵物吊牌・耳朵款</option><option value="round">寵物吊牌・圓弧款</option><option value="portrait">鏤空立座・底座</option><option value="bowl">寵物碗・山稜高碗座</option><option value="dual">雙石拼接碗・左右客製</option><option value="arch">拱門高碗座・Ø140</option></select></label>
     <label><span id="strataNameLabel">客製文字</span><input id="strataName" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40" value="NANI"></label>
     <label id="strataDualRightRow" hidden>右座名稱<input id="strataDualRight" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="留白不刻字"></label>
-    <label>字體<select id="strataFontChoice"><option value="product">商品預設字體</option><option value="sans">思源黑體（粗）</option><option value="serif">思源宋體（粗）</option><option value="local" disabled>我匯入的字型</option></select></label>
+    <label>字體<select id="strataFontChoice"><option value="product">商品預設字體</option><option value="sans">思源黑體（粗）</option><option value="serif">思源宋體（粗）</option><optgroup label="英文字體（中文字用思源黑體）"><option value="portrait-english">立座同款｜DejaVu Serif 粗斜體</option><option value="condensed-english">窄版粗體｜Barlow Condensed</option><option value="mono-english">等寬粗體｜DejaVu Sans Mono</option><option value="hand-english">手寫粗體｜Caveat</option></optgroup><option value="local" disabled>我匯入的字型</option></select></label>
     <label>加工方式<select id="strataMode"><option value="fused">一體雙色｜字面微凸，不用黏</option><option value="inlay">半嵌字槽｜底件＋名字分開印</option><option value="engrave">純凹刻｜不黏字</option></select></label>
     <div class="strata-color-pair">
      <label><span id="strataStockColorTitle">牌身顏色</span><select id="strataColor"></select><input id="strataBodyHex" type="color" value="#d6b990" aria-label="自訂牌身顏色" hidden></label>
@@ -1378,6 +1379,7 @@ function stampInputs(){
  const isSVG=$('stampSource').value==='svg';
  $('stampWords').classList.toggle('hidden',isSVG);
  $('stampWeightWrap').classList.toggle('hidden',isSVG);
+ $('stampTypefaceWrap').classList.toggle('hidden',isSVG);
  $('stampFileWrap').classList.toggle('hidden',!isSVG);
  resetStampPreview();
 }
@@ -1400,7 +1402,11 @@ async function stampSection(lib,keep,input){
  let s,title;
  if(!input.file){
   const txt=input.words;
-  const shapes=makeTextSolid(txt,input.h,1,input.weight,true);
+  let shapes;
+  if(input.typeface&&input.typeface!=='system'){
+   const f=await import('./core.mjs');await f.loadEnglishFont(input.typeface);
+   shapes=f.englishFontContours(txt,input.typeface);
+  }else shapes=makeTextSolid(txt,input.h,1,input.weight,true);
   s=contourSection(lib,keep,shapes);title=txt;
  }else{
   const paths=svgLoader.parse(safeSvgMarkup(await input.file.text())).paths;
@@ -1448,14 +1454,14 @@ async function runStamp(preview){
    const target=activeModel(), mode=$('textMode').value,side=$('stampFace').value,
     h=toolValue('textHeight',1,100),depth=toolValue('textDepth',.2,8),x=toolValue('stampX',-250,250),y=toolValue('stampY',-250,250);
    if(mode!=='raised'&&(!target||!target.visible))throw new Error('請先選取要加工的可見模型');
-   const svg=$('stampSource').value==='svg',file=svg?$('stampFile').files[0]:null,words=$('textValue').value.trim(),weight=$('textWeight').value;
+   const svg=$('stampSource').value==='svg',file=svg?$('stampFile').files[0]:null,words=$('textValue').value.trim(),weight=$('textWeight').value,typeface=$('textTypeface').value;
    if(svg&&(!file||file.size>500000))throw new Error('請選擇 500 KB 以內的 SVG');
    if(!svg&&(!words||words.length>32))throw new Error('請輸入 1～32 個字元');
-   const lib=await solidLibrary();
+   const lib=!svg&&typeface!=='system'?await (await import('./core.mjs')).loadKernel():await solidLibrary();
    await document.fonts?.ready;
    const keepers=[],keep=x=>{keepers.push(x);return x};
    try{
-    const {section,title,width}=await stampSection(lib,keep,{file,h,weight,words});
+    const {section,title,width}=await stampSection(lib,keep,{file,h,weight,words,typeface});
     const axes=target&&mode!=='raised'?faceAxes(side,bbox(target)):null;
     if(axes&&(width+2*Math.abs(x)>axes.w-.4||h+2*Math.abs(y)>axes.h-.4))throw new Error('圖案會超出表面，請縮小高度或減少偏移');
     if(mode==='engrave'&&depth>axes.d-.6)throw new Error('刻入太深，請至少保留 0.6 mm 底厚');
@@ -1606,9 +1612,10 @@ for(const id of ['jointLength','jointDepth','jointGap'])$(id).addEventListener('
 $('jointApply').onclick=()=>runJoint(false);
 $('jointCoupon').onclick=()=>runJoint(true);
 $('stampSource').onchange=stampInputs;
+$('textTypeface').onchange=()=>{$('textWeight').disabled=$('textTypeface').value!=='system';};
 $('stampPreviewBtn').onclick=()=>runStamp(true);
 $('textApply').onclick=()=>runStamp(false);
-for(const id of ['textValue','stampFile','textMode','stampFace','textHeight','textDepth','textWeight','stampX','stampY'])$(id).addEventListener('input',resetStampPreview);
+for(const id of ['textValue','stampFile','textMode','stampFace','textHeight','textDepth','textWeight','textTypeface','stampX','stampY'])$(id).addEventListener('input',resetStampPreview);
 $('auditApply').onclick=runPrintAudit;
 $('auditShow').onclick=()=>{$('printAuditModal').classList.add('hidden');frame()};
 $('auditClear').onclick=()=>{clearAuditMarks();$('auditReport').textContent='已清除工作區標記。';$('auditShow').disabled=true};
