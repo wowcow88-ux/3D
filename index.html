@@ -1707,7 +1707,7 @@ const makeStrataPanel=initStrataPanel=>initStrataPanel({addModels(parts){
 let strataPanelPromise;
 async function openStrataProducts(){
  hideMenu();mobileClose();
- if(!strataPanelPromise)strataPanelPromise=import('./panel.mjs?v=dual-snap-1').then(m=>makeStrataPanel(m.initStrataPanel)).catch(e=>{strataPanelPromise=null;throw e;});
+ if(!strataPanelPromise)strataPanelPromise=import('./panel.mjs?v=bowl-engraving-1mm-shadow').then(m=>makeStrataPanel(m.initStrataPanel)).catch(e=>{strataPanelPromise=null;throw e;});
  try{(await strataPanelPromise).open();}
  catch(e){notify('無法載入商品客製工具：'+e.message);}
 }

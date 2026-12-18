@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
-import {loadKernel,loadBowlAssets,loadDualAssets,loadArchAssets,loadEnglishFont,exportDualZip,parseLocalFont,generateProduct,export3mf,printParts,productProfiles,tones,chooseInk} from './core.mjs?v=dual-snap-1';
+import {loadKernel,loadBowlAssets,loadDualAssets,loadArchAssets,loadEnglishFont,exportDualZip,parseLocalFont,generateProduct,export3mf,printParts,productProfiles,tones,chooseInk} from './core.mjs?v=bowl-engraving-1mm-shadow';
 export function initStrataPanel({addModels,onClose}){
  const el=id=>document.getElementById(id);
  const dialog=el('strataProductModal'),profile=el('strataProfile'),name=el('strataName'),mode=el('strataMode'),color=el('strataColor'),status=el('strataResult'),prev=el('strataPreview'),note=el('strataNote'),down=el('strataDownload'),add=el('strataAdd');
@@ -56,6 +56,12 @@ export function initStrataPanel({addModels,onClose}){
   fig.append(svg,cap);return fig;
  }
  let bowlRenderer,bowlCloseUp=false;
+ function applyEngravingShadow(geometry,mask){
+  if(!mask)return;
+  const rgb=new Float32Array(mask.length*9);
+  for(let i=0;i<mask.length;i++)rgb.fill(mask[i],i*9,i*9+9);
+  geometry.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+ }
  function showBowl(){
   try{
    bowlRenderer||=new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -83,7 +89,8 @@ export function initStrataPanel({addModels,onClose}){
     }
     clean.setAttribute('color',new THREE.BufferAttribute(rgb,3));
    }
-   const m=new THREE.MeshStandardMaterial({color:result.bodyTone.hex,roughness:.67,vertexColors:arch&&!!result.name});
+   if(!arch)applyEngravingShadow(clean,result.previewShadow);
+   const m=new THREE.MeshStandardMaterial({color:result.bodyTone.hex,roughness:.67,vertexColors:arch?!!result.name:!!result.previewShadow});
    scene.add(new THREE.Mesh(clean,m));scene.add(new THREE.HemisphereLight(0xfffbf7,0xb5a89b,bowlCloseUp?1.35:2.5));
    const light=new THREE.DirectionalLight(0xfff7ec,bowlCloseUp?3.3:2.3);
    if(bowlCloseUp)light.position.set(-260,-120,148);else light.position.set(-130,-120,240);
@@ -116,19 +123,8 @@ export function initStrataPanel({addModels,onClose}){
    result.sides.forEach((side,i)=>{
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(side.plate.verts,3));g.setIndex(side.plate.tri);
     const clean=toCreasedNormals(g,.30);
-    // Tonal cue for the actual recessed faces in the small preview, not part of the exported mesh.
-    const pos=clean.getAttribute('position'),rgb=new Float32Array(pos.count*3).fill(1);
-    const front=z=>z<=43.53333?-82.028+(z-35.6)*.476/7.93333:-81.552+(z-43.53333)*.884/7.93334;
-    if(side.name)for(let v=0;v<pos.count;v+=3){
-     const x=(pos.getX(v)+pos.getX(v+1)+pos.getX(v+2))/3;
-     const y=(pos.getY(v)+pos.getY(v+1)+pos.getY(v+2))/3;
-     const z=(pos.getZ(v)+pos.getZ(v+1)+pos.getZ(v+2))/3;
-     const recess=y-front(z);
-     if(Math.abs(x)<30.2&&z>35.1&&z<46.9&&recess>.18&&recess<.825)
-      rgb.fill(.34,v*3,(v+3)*3);
-    }
-    clean.setAttribute('color',new THREE.BufferAttribute(rgb,3));
-    const material=new THREE.MeshStandardMaterial({color:side.bodyTone.hex,roughness:.67,vertexColors:true});
+    applyEngravingShadow(clean,side.previewShadow);
+    const material=new THREE.MeshStandardMaterial({color:side.bodyTone.hex,roughness:.67,vertexColors:!!side.previewShadow});
     resources.push(g,clean,material);
     const obj=new THREE.Mesh(clean,material);obj.position.x=i?67.01:-67.01;scene.add(obj);
    });
@@ -152,7 +148,7 @@ export function initStrataPanel({addModels,onClose}){
    const r=generateProduct(lib,ui);
    if(version!==counter||key()!==k)return;
    result=r;last=k;if(r.id==='dual')prev.replaceChildren(showDual());else prev.replaceChildren(['bowl','arch'].includes(r.id)?showBowl():showSvg(true),showSvg(false));
-   status.textContent=(r.id==='arch'?(r.name?'正面凹刻 1.00 mm，只刻文字輪廓。3MF 已平底朝下。':'無文字，3MF 為原版碗座，平底朝下。'):r.id==='dual'?'凹刻約 0.8 mm；ZIP 內含左座公扣與右座母槽兩個 3MF，保留各自配色。':r.mode==='fused'?'一個成品、兩個顏色零件。字嵌入 0.60 mm，表面凸出約 0.30 mm。不需膠黏。請用本視窗下載 3MF，保留兩色對位。':r.letter?'字槽深 0.60 mm，單邊間隙 0.20 mm，字面微凸約 0.30 mm。':r.id==='bowl'?('凹刻約 '+r.depth.toFixed(2)+' mm，只刻文字輪廓。上座 3MF 已擺成碗口朝下。'):'凹刻深 0.90 mm，單一底件。')+(r.warnings.length?' '+r.warnings.join(' '):'');
+   status.textContent=(r.id==='arch'?(r.name?'正面凹刻 1.00 mm，只刻文字輪廓。3MF 已平底朝下。':'無文字，3MF 為原版碗座，平底朝下。'):r.id==='dual'?((r.names.some(Boolean)?'有填寫的碗座凹刻 '+r.depth.toFixed(2)+' mm；':'兩座皆無字；')+'ZIP 內含左座公扣與右座母槽兩個 3MF，保留各自配色。'):r.mode==='fused'?'一個成品、兩個顏色零件。字嵌入 0.60 mm，表面凸出約 0.30 mm。不需膠黏。請用本視窗下載 3MF，保留兩色對位。':r.letter?'字槽深 0.60 mm，單邊間隙 0.20 mm，字面微凸約 0.30 mm。':r.id==='bowl'?((r.name?'凹刻 '+r.depth.toFixed(2)+' mm（名義深度），只刻文字輪廓。':'無文字，匯出原版上座。')+'上座 3MF 已擺成碗口朝下。'):'凹刻深 0.90 mm，單一底件。')+(r.warnings.length?' '+r.warnings.join(' '):'');
    status.dataset.error='no';down.disabled=false;
    add.disabled=r.mode==='fused'||r.id==='dual';add.title=r.id==='dual'?'左右座需分開列印，請下載 ZIP。':r.mode==='fused'?'直接下載 3MF 才能保留兩色對位。':'加入畫布';
   }catch(e){
