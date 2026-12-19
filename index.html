@@ -226,6 +226,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <button id="moreBtn" class="icon-btn" title="更多功能" aria-label="更多功能"><svg class="i"><use href="#ic-more"/></svg></button>
   </div>
   <div id="moreMenu" class="dropdown hidden" role="menu">
+    <button type="button" data-action="print-quote"><svg class="i"><use href="#ic-package"/></svg>代印價格計算機</button>
     <button data-action="strata-custom"><svg class="i"><use href="#ic-pen"/></svg>層物所商品客製</button>
     <button data-action="fit-joint"><svg class="i"><use href="#ic-cube"/></svg>長條插榫＋凹槽</button>
 <button data-action="print-audit"><svg class="i"><use href="#ic-cube"/></svg>列印前檢查</button>
@@ -253,6 +254,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <button class="side-button" data-side="import"><svg class="i"><use href="#ic-upload"/></svg> 匯入設計作品</button><button class="side-button" data-side="text"><svg class="i"><use href="#ic-pen"/></svg> 客製文字浮雕</button>
     <button class="side-button" data-side="arrange"><svg class="i"><use href="#ic-align"/></svg> 對齊與排列模型</button>
     <button class="side-button" data-side="measure"><svg class="i"><use href="#ic-ruler"/></svg> 兩點距離測量</button><button class="side-button" data-side="advanced"><svg class="i"><use href="#ic-cube"/></svg> 進階模型編輯</button><button class="side-button" data-side="printer"><svg class="i"><use href="#ic-sliders"/></svg> 印表機與列印設定</button>
+    <button type="button" class="side-button" data-side="print-quote"><svg class="i"><use href="#ic-package"/></svg> 代印價格計算機</button>
     <button class="side-button" data-side="strata-custom"><svg class="i"><use href="#ic-pen"/></svg> 層物所商品客製</button>
     <div class="import-note">iPhone／Android：點「匯入模型」→「選擇檔案」→「瀏覽」，可選 STL。若檔案灰色，先複製到裝置內的「下載項目」。</div><div class="side-caption" style="margin-top:27px">我的模型 <span id="modelCount" style="font-weight:500">(0)</span></div>
     <div id="layerList" class="layers"><div class="layer-empty">尚未加入模型</div></div>
@@ -1712,9 +1714,9 @@ async function openStrataProducts(){
  try{(await strataPanelPromise).open();}
  catch(e){notify('無法載入商品客製工具：'+e.message);}
 }
-document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'fit-joint':openFitJoint();break;case'strata-custom':openStrataProducts();break;case'print-audit':openPrintAudit();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.6.4\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型尺寸數值輸入\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 長條插榫、SVG 凹刻／浮雕與列印前檢查\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
+document.querySelectorAll('#moreMenu [data-action]').forEach(b=>b.onclick=async()=>{hideMenu();switch(b.dataset.action){case'import':$('fileInput').click();break;case'text':openText();break;case'fit-joint':openFitJoint();break;case'strata-custom':openStrataProducts();break;case'print-quote':$('studioQuoteCalc').showModal();break;case'print-audit':openPrintAudit();break;case'mirror':openMirror();break;case'export-3mf':export3MF();break;case'export-glb':await exportGLB();break;case'printer':openPrinter();break;case'advanced':showAdvanced();break;case'arrange':showArrange();break;case'measure':startMeasurement();break;case'export-selected':exportSTL(true);break;case'settings-json':exportPrinterSettings();break;case'screenshot':screenshot();break;case'save':await saveProject();notify('已送出本機儲存');break;case'undo':undo();break;case'redo':redo();break;case'new':if(confirm('建立新的空白專案？\n請先匯出 GLB 備份，這會取代本機目前的自動儲存。')){pushUndo();root.clear();select(null);changed();notify('已建立空白專案')}break;case'about':alert('3D Studio · v0.6.4\n\n✅ STL / OBJ / GLB / 3MF / SVG 匯入\n✅ 形狀建模、尺寸與位置調整\n✅ 手繪輪廓拉伸成 3D\n✅ 360° 預覽、STL 匯出、GLB 備份\n✅ 多品牌機型切換與平台範圍檢查\n✅ 列印設定備忘 JSON、模型尺寸數值輸入\n✅ IndexedDB 本機自動儲存\n\n✅ 基本布林合併、挖孔、切割及簡易網格檢查\n✅ 點選兩點量測直線距離、自動排列模型及單零件 STL 匯出\n✅ 修復手機 STL 檔案選擇器，增加文字浮雕／凹刻和鏡像\n✅ 長條插榫、SVG 凹刻／浮雕與列印前檢查\n✅ 操作復原／重做保留選取狀態（最多 30 步）\n\n⚠️ 尚未包含專業自由雕刻、完整自動補洞、AI 圖轉 3D、自動切片或一鍵列印。\n\n請將 STL 匯入你所選機型對應的切片軟體，切片後再傳送列印。\n\n此網站只使用免費 Three.js 和瀏覽器內建能力，需連網載入 3D 函式庫；本機模型不會上傳伺服器。');break;}});
 document.addEventListener('click',e=>{if(!e.target.closest('#moreBtn')&&!e.target.closest('#moreMenu'))hideMenu()});
-document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-side]').forEach(x=>x.classList.toggle('selected',x===b));const a=b.dataset.side;if(a==='sketch')$('sketchBtn').click();else if(a==='strata-custom')openStrataProducts();else if(a==='text')openText();else if(a==='import')$('fileInput').click();else if(a==='printer')openPrinter();else if(a==='advanced')showAdvanced();else if(a==='arrange')showArrange();else if(a==='measure')startMeasurement();else mobileClose()});
+document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-side]').forEach(x=>x.classList.toggle('selected',x===b));const a=b.dataset.side;if(a==='print-quote'){mobileClose();$('studioQuoteCalc').showModal();}else if(a==='sketch')$('sketchBtn').click();else if(a==='strata-custom')openStrataProducts();else if(a==='text')openText();else if(a==='import')$('fileInput').click();else if(a==='printer')openPrinter();else if(a==='advanced')showAdvanced();else if(a==='arrange')showArrange();else if(a==='measure')startMeasurement();else mobileClose()});
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$('frameBtn').onclick=frame;$('modelSizeBtn').onclick=openSizeInput;$('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));$('gridBtn').onclick=()=>{grid.visible=!grid.visible;requestDraw();notify(grid.visible?'已顯示平台網格':'已隱藏平台網格')};
 for(const modal of ['sketchModal','shapeModal','printerModal','advancedModal','arrangeModal','textModal','mirrorModal','fitJointModal','printAuditModal'])$(modal).addEventListener('click',e=>{if(e.target===$(modal))$(modal).classList.add('hidden')});
@@ -1966,7 +1968,7 @@ stage.addEventListener('pointerup',e=>{
 });
 
 stage.addEventListener('dragover',e=>{e.preventDefault()});stage.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files?.length)importFiles([...e.dataTransfer.files])});
-document.addEventListener('keydown',e=>{if($('colorDialog').open)return;if(e.key==='Escape'){mobileClose();hideMenu();$('sketchModal').classList.add('hidden');$('shapeModal').classList.add('hidden');$('printerModal').classList.add('hidden');$('advancedModal').classList.add('hidden');$('arrangeModal').classList.add('hidden');$('textModal').classList.add('hidden');$('mirrorModal').classList.add('hidden');$('fitJointModal').classList.add('hidden');$('printAuditModal').classList.add('hidden');clearAuditMarks();stopMeasurement();return}const typing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);if(typing)return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();removeSelected()}if(e.key.toLowerCase()==='g'&&!e.ctrlKey&&!e.metaKey)setTool('translate');if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey)setTool('rotate');if(e.key.toLowerCase()==='s'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openSizeInput();}});
+document.addEventListener('keydown',e=>{if($('colorDialog').open||$('studioQuoteCalc')?.open)return;if(e.key==='Escape'){mobileClose();hideMenu();$('sketchModal').classList.add('hidden');$('shapeModal').classList.add('hidden');$('printerModal').classList.add('hidden');$('advancedModal').classList.add('hidden');$('arrangeModal').classList.add('hidden');$('textModal').classList.add('hidden');$('mirrorModal').classList.add('hidden');$('fitJointModal').classList.add('hidden');$('printAuditModal').classList.add('hidden');clearAuditMarks();stopMeasurement();return}const typing=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);if(typing)return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();removeSelected()}if(e.key.toLowerCase()==='g'&&!e.ctrlKey&&!e.metaKey)setTool('translate');if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey)setTool('rotate');if(e.key.toLowerCase()==='s'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openSizeInput();}});
 if(window.innerWidth<=850){$('menuBtn').classList.remove('hidden');$('closeInspector').classList.remove('hidden')}
 window.addEventListener('resize',()=>{$('menuBtn').classList.toggle('hidden',window.innerWidth>850);$('closeInspector').classList.toggle('hidden',window.innerWidth>850);if(window.innerWidth>850)mobileClose()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&autosaveTimer)saveProject()});
@@ -1977,5 +1979,29 @@ profileSet(defaultPrinter());
 document.documentElement.dataset.studioStarted='1';
 initProject();
 </script>
+<style>
+  #studioQuoteCalc{box-sizing:border-box;width:min(560px,calc(100vw - 24px));max-height:88vh;max-height:88dvh;padding:18px;color:CanvasText;background:Canvas;border:1px solid #8887;border-radius:18px;overflow:auto}
+  #studioQuoteCalc::backdrop{background:#1f292980}
+  #studioQuoteCalc p{margin:10px 0;font-size:.92rem;line-height:1.55}
+  #studioQuoteCalc .quote-head{display:flex;gap:12px;justify-content:space-between;align-items:center}
+  #studioQuoteCalc h2{margin:0;font-size:1.18rem}
+  #studioQuoteCalc .quote-weight{display:grid;gap:6px;margin-top:14px;font-weight:600}
+  #studioQuoteCalc input{min-width:0;width:100%;box-sizing:border-box;font-size:16px;padding:10px;border-radius:9px;border:1px solid #888a;color:CanvasText;background:Canvas}
+  #studioQuoteCalc table{width:100%;border-collapse:collapse;font-size:clamp(.79rem,3.4vw,.96rem);font-variant-numeric:tabular-nums}
+  #studioQuoteCalc th,#studioQuoteCalc td{padding:9px 4px;border-bottom:1px solid #8885;text-align:right;white-space:nowrap}
+  #studioQuoteCalc th:first-child{text-align:left}
+  #studioQuoteCalc th[scope="row"],#studioQuoteCalc .quote-estimate-cell{font-weight:700}
+  #studioQuoteCalc .quote-source{color:LinkText;text-underline-offset:3px}
+</style>
+<dialog id="studioQuoteCalc" aria-labelledby="studioQuoteTitle">
+ <div class="quote-head"><h2 id="studioQuoteTitle">代印價格計算機</h2><form method="dialog"><button class="pill light" type="submit">關閉</button></form></div>
+ <label class="quote-weight" for="studioQuoteWeight">整批切片重量（g）
+ <input type="number" min="0.01" step="0.01" id="studioQuoteWeight" inputmode="decimal" placeholder="例如 94.06" aria-describedby="studioQuoteStatus"></label>
+ <p id="studioQuoteStatus" role="status"></p>
+ <table aria-label="層物所代印材質價目和試算"><thead><tr><th scope="col">材質</th><th scope="col">每克單價</th><th scope="col">最低收費</th><th scope="col">估價</th></tr></thead><tbody></tbody></table>
+ <p>重量含模型、支撐與必要清料。金額無條件進位至整元，不足最低收費時按最低收費計。試算未含運費或急件加收。</p>
+ <p><a class="quote-source" href="https://strata-studio-shop.wowcow88.workers.dev/custom" target="_blank" rel="noopener noreferrer">查看層物所正式價目表</a></p>
+</dialog>
+<script type="module" src="./quote-calc.mjs?v=quote-calc-v1"></script>
 </body>
 </html>
