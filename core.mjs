@@ -7,6 +7,7 @@ import { parse as fontParse } from 'three/addons/libs/opentype.module.js';
 export const productProfiles=Object.freeze({
  ears:{title:'寵物吊牌・耳朵款',shape:'ears',stock:'ears-blank.stl',sample:'NANI',limits:[26.25,8.53],glyphY:-3.4453125,color:'almond',thickness:2.8,measures:'35 × 27.3 × 3.1 mm（含字）',n:20},
  round:{title:'寵物吊牌・圓弧款',shape:'round',stock:'round-blank.stl',sample:'JODO',limits:[23.296875,6.672],glyphY:-1.3125,color:'black',thickness:2.5,measures:'35 × 17.5 × 2.8 mm（含字）',n:20},
+ fluted:{title:'直紋飼料碗',shape:'fluted',stock:'fluted-blank.stl',sample:'NANI',limits:[34,15],glyphY:59,engraveDepth:1,color:'fluted-olive',thickness:80.7,measures:'Ø148.6 × 高 80.7 mm・Ø110 mm 不鏽鋼內碗規格',n:12},
  arch:{title:'拱門高碗座 Ø140',shape:'arch',stock:'arch-blank.stl',sample:'Nani',limits:[60,13.97],glyphY:92.16,engraveDepth:1,color:'almond',thickness:126,measures:'140 mm 碗口規格・原立體拱門座',n:14},
  dual:{title:'雙石拼接碗',shape:'dual',sample:'NANI',sampleRight:'JODO',colorRight:'green',engraveDepth:1,limits:[60,11.5],glyphY:41,color:'almond',thickness:90,measures:'110 mm 碗口規格・雙座卡扣版',n:12},
  bowl:{title:'寵物碗・山稜高碗座',shape:'bowl',stock:'bowl-upper.stl',sample:'NANI',engraveDepth:1,limits:[60,9.2],glyphY:77.6,color:'almond',thickness:60,measures:'110 mm 內碗・上座約 178 × 179 × 60 mm',n:20},
@@ -14,8 +15,10 @@ export const productProfiles=Object.freeze({
 });
 export const inlaySpec=Object.freeze({depth:.60,gap:.20,letter:.90,proud:.30,engraving:.90});
 export const tones=Object.freeze({almond:['杏色','#d6b990'],white:['白色','#f4f3ef'],black:['黑色','#272628'],red:['磚紅','#a44942'],blue:['灰藍','#526c88'],green:['鼠尾草綠','#6a8268'],pink:['霧粉','#cf91a2']});
+export const flutedTones=Object.freeze({'fluted-olive':['霧橄欖綠','#687253'],'fluted-oat':['燕麥白','#d4c2a7'],'fluted-graphite':['石墨灰','#363a40'],'fluted-ocean':['深海藍','#294e6b']});
 const listedTone=key=>Object.prototype.hasOwnProperty.call(tones,key);
 export function tone(key,fallback='almond'){
+ if(Object.hasOwn(flutedTones,key))return {name:flutedTones[key][0],hex:flutedTones[key][1],key};
  if(listedTone(key))return {name:tones[key][0],hex:tones[key][1],key};
  if(/^#[0-9a-f]{6}$/i.test(key||'')){
   const hex=key.toLowerCase();
@@ -34,11 +37,11 @@ export const englishFonts=Object.freeze({
  'portrait-english':'strata-serif.ttf','condensed-english':'condensed-english.ttf','mono-english':'mono-english.ttf','hand-english':'hand-english.ttf'
 });
 const supportedFont=id=>['product','sans','serif','local'].includes(id)||Object.hasOwn(englishFonts,id);
-let libPromise, fontCache={}, bowlAssets, dualAssets, archAssets, supplementalFonts;
+let libPromise, fontCache={}, bowlAssets, dualAssets, archAssets, flutedAssets, supplementalFonts;
 const decoded=new Map();
 function asset(key){
  if(!decoded.has(key)){
-  const packed64=bytes64[key]||dualAssets?.[key]||archAssets?.[key]||supplementalFonts?.[key]||({'bowl-upper.stl':bowlAssets?.upper,'bowl-shell.stl':bowlAssets?.shell})[key];
+  const packed64=bytes64[key]||dualAssets?.[key]||archAssets?.[key]||flutedAssets?.[key]||supplementalFonts?.[key]||({'bowl-upper.stl':bowlAssets?.upper,'bowl-shell.stl':bowlAssets?.shell})[key];
   if(!packed64)throw Error('缺少商品母版：'+key);
   const packed=Uint8Array.from(atob(packed64),c=>c.charCodeAt(0));decoded.set(key,gunzipSync(packed));
  }
@@ -52,6 +55,9 @@ export async function loadDualAssets(){
 }
 export async function loadArchAssets(){
  archAssets||=(await import('./arch-assets.mjs?v=bowl-bottom-logo-v1')).default;
+}
+export async function loadFlutedAssets(){
+ flutedAssets||=(await import('./fluted-assets.mjs?v=fluted-studio-v1')).default;
 }
 export async function loadEnglishFont(id){
  if(Object.hasOwn(englishFonts,id)&&!bytes64[englishFonts[id]])supplementalFonts||=(await import('./english-fonts.mjs')).default;
@@ -97,7 +103,7 @@ export function allowedText(profile,text){
  text=src.replace(/[\uFE0E\uFE0F]/g,'').trim();
  if(!text){
   if(profile.shape==='portrait')return 'Forever love';
-  if(profile.shape==='arch'||profile.shape==='bowl')return '';
+  if(['arch','bowl','fluted'].includes(profile.shape))return '';
   throw Error('請輸入要製作的文字。');
  }
  if(Array.from(text).length>profile.n)throw Error('字太長，這款最多 '+profile.n+' 個字元（含空白）。');
@@ -117,18 +123,20 @@ function getFont(fam){
  return fontCache[fam];
 }
 function sketchFont(profile,text,fontId,customFont){
- const def=['portrait','arch','ears','round'].includes(profile.shape)?'strata-serif.ttf':'strata-sans.ttf';
+ const def=profile.shape==='fluted'?'fluted-serif.ttf':['portrait','arch','ears','round'].includes(profile.shape)?'strata-serif.ttf':'strata-sans.ttf';
  const regular=fontId==='local'?customFont:getFont(fontId==='serif'?'strata-tc-serif':fontId==='sans'?'strata-tc':englishFonts[fontId]||def);
  const paths=[],commands=[],missing=new Set();
- let x=0;
+ let x=0,previous=null;
+ const matchStore=profile.shape==='fluted'&&fontId==='product'&&/^[ -~]+$/.test(text);
  for(const ch of text){
-  if(ch===' '||ch==='\u00a0'||ch==='\u3000'){x+=ch==='\u3000'?100:30;continue;}
+  if(ch===' '||ch==='\u00a0'||ch==='\u3000'){x+=matchStore?regular.charToGlyph(' ').advanceWidth*100/regular.unitsPerEm:ch==='\u3000'?100:30;previous=null;continue;}
   const font=regular.charToGlyphIndex(ch)?regular:getFont('strata-tc');
   if(!font.charToGlyphIndex(ch)){missing.add(ch);continue;}
   const g=font.charToGlyph(ch);
+  if(matchStore&&previous)x+=regular.getKerningValue(previous,g)*100/regular.unitsPerEm;
   const path=g.getPath(x,0,100);
   if(!path.commands.length){missing.add(ch);continue;}
-  commands.push(...path.commands);x+=(g.advanceWidth||font.unitsPerEm)*100/font.unitsPerEm+4;
+  commands.push(...path.commands);x+=(g.advanceWidth||font.unitsPerEm)*100/font.unitsPerEm+(matchStore?0:4);previous=g;
  }
  if(missing.size)throw Error('字型沒有「'+[...missing].join(' ')+'」的可印輪廓。請換字，或匯入包含該字的 TTF／OTF。');
  let contour=[],last;
@@ -149,7 +157,7 @@ function sketchFont(profile,text,fontId,customFont){
  const m=scalarBounds(paths),natural=[m.xmax-m.xmin,m.ymax-m.ymin];
  if(!natural[0]||!natural[1])throw Error('這個名字沒有可製作的輪廓');
  const w=Math.min(profile.limits[0],natural[0]*profile.limits[1]/natural[1]);
- const h=Math.min(profile.limits[1],natural[1]*w/natural[0]*1.12);
+ const h=Math.min(profile.limits[1],natural[1]*w/natural[0]*(matchStore?1:1.12));
  return paths.map(p=>p.map(([x,y])=>[(x-(m.xmax+m.xmin)/2)*w/natural[0],(y-(m.ymax+m.ymin)/2)*h/natural[1]+profile.glyphY]));
 }
 function triangulated(solid){
@@ -174,12 +182,16 @@ export function generateProduct(lib,{profileId,text='',textRight='',phone='',col
  if(p.shape==='dual')return generateDual(lib,p,text,textRight,color,colorRight,fontId,customFont,mode);
  const name=allowedText(p,text);
  const mobile=['ears','round'].includes(p.shape)?tagPhone(phone):'';
- mode=mode||(['bowl','arch'].includes(p.shape)?'engrave':p.shape==='portrait'?'inlay':'fused');
+ mode=mode||(['bowl','arch','fluted'].includes(p.shape)?'engrave':p.shape==='portrait'?'inlay':'fused');
  if(!supportedFont(fontId))throw Error('請選擇字體。');
  if(fontId==='local'&&!customFont)throw Error('請先匯入字型，或切換到內建字體。');
  const bodyTone=tone(color,p.color);color=bodyTone.key;
  const inkTone=tone(inkColor,chooseInk(color));
  if(!['fused','inlay','engrave'].includes(mode)||(mode==='fused'&&p.shape==='portrait'))throw Error('請選擇可用的製作方式。');
+ if(p.shape==='fluted'){
+  if(mode!=='engrave')throw Error('直紋飼料碗只支援純凹刻。');
+  return generateFluted(lib,p,name,bodyTone,inkTone,fontId,customFont);
+ }
  if(p.shape==='arch'){
   if(mode!=='engrave')throw Error('拱門高碗座只支援純凹刻。');
   return generateArch(lib,p,name,bodyTone,inkTone,fontId,customFont);
@@ -355,6 +367,35 @@ function generateArch(lib,profile,name,bodyTone,inkTone,fontId,customFont){
    sketch:{plate:[hull2D(plate.verts)],ink:polys,cut:polys}};
  });
 }
+// OpenSCAD V5 storefront render NANI outlines (same Liberation Serif bold, exact sample placement).
+const flutedStoreNani=[[[-4.62646,55.02359],[-5.79089,55.20638],[-4.95821,57.55551],[-1.47178,57.55551],[-0.605239,55.20638],[-1.65458,55.02359],[-1.65458,54.52942],[2.3871,54.52942],[2.3871,55.02359],[1.69657,55.20638],[-1.5191,63.68227],[-3.48238,63.68227],[-6.71155,55.20638],[-7.38861,55.02359],[-7.38861,54.52942],[-4.62646,54.52942]],[[-4.68067,58.300261],[-3.18449,62.31468],[-1.72894,58.300261]],[[-13.8093,55.02359],[-15.0278,55.20638],[-15.0278,61.8273],[-9.42918,54.52942],[-8.63711,54.52942],[-8.63711,62.93752],[-7.47268,63.11353],[-7.47268,63.60779],[-10.7019,63.60779],[-10.7019,63.11353],[-9.48339,62.93752],[-9.48339,57.806],[-13.9311,63.60779],[-17.0384,63.60779],[-17.0384,63.11353],[-15.8741,62.93752],[-15.8741,55.20638],[-17.0384,55.02359],[-17.0384,54.52942],[-13.8093,54.52942]],[[5.74775,55.02359],[4.5292,55.20638],[4.5292,61.8273],[10.1279,54.52942],[10.9199,54.52942],[10.9199,62.93752],[12.0844,63.11353],[12.0844,63.60779],[8.85511,63.60779],[8.85511,63.11353],[10.0736,62.93752],[10.0736,57.806],[5.62596,63.60779],[2.5186,63.60779],[2.5186,63.11353],[3.68293,62.93752],[3.68293,55.20638],[2.5186,55.02359],[2.5186,54.52942],[5.74775,54.52942]],[[16.9616,55.03038],[15.7971,55.20638],[15.7971,62.93074],[16.9616,63.11353],[16.9616,63.60779],[12.5002,63.60779],[12.5002,63.11353],[13.6646,62.93074],[13.6646,55.20638],[12.5002,55.03038],[12.5002,54.52942],[16.9616,54.52942]]];
+function generateFluted(lib,profile,name,bodyTone,inkTone,fontId,customFont){
+ return releaseLibrary(lib,keep=>{
+  // Same blank as the shop model, including the underside logo and pad pockets.
+  const src=keep(stlSolid(lib,profile.stock));validSolid(src);
+  let part=src,polys=[],thin=false;
+  if(name){
+   const outlines=name==='NANI'&&fontId==='product'?flutedStoreNani:sketchFont(profile,name,fontId,customFont);
+   const glyph=keep(new lib.CrossSection(outlines,'NonZero'));
+   if(glyph.isEmpty()||glyph.area()<.1)throw Error('字形太細，無法製作。');
+   // Exact V5 tapered depth envelope (radius 66.10 at Z43, 60.70 at Z77.30).
+   const envelope=keep(keep(lib.Manifold.cylinder(34.3,66.10,60.70,864)).translate([0,0,43]));
+   const prism=keep(keep(keep(glyph.extrude(52)).rotate([90,0,0])).translate([0,-33,0]));
+   const cutter=keep(prism.subtract(envelope));validSolid(cutter);
+   part=keep(src.subtract(cutter));validSolid(part);
+   const a=src.boundingBox(),b=part.boundingBox(),depth=(src.volume()-part.volume())/glyph.area();
+   if(![0,1,2].every(i=>Math.abs(a.min[i]-b.min[i])<.02&&Math.abs(a.max[i]-b.max[i])<.02)||
+      depth<.90||depth>1.18||part.decompose().map(keep).filter(x=>x.volume()>.005).length!==1)
+    throw Error('文字超出凹刻安全區，未匯出。');
+   thin=glyph.decompose().map(keep).some(x=>keep(x.offset(-.15,'Round',2,12)).isEmpty());
+   polys=glyph.toPolygons();
+  }
+  const plate=triangulated(part);
+  return {id:'fluted',profile,name,mode:'engrave',color:bodyTone.key,ink:inkTone.key,bodyTone,inkTone,fontId,depth:profile.engraveDepth,
+   plate,letter:null,assembled:null,warnings:thin?['部分筆畫較細，請先確認切片再列印。']:[],
+   sketch:{plate:[hull2D(plate.verts)],ink:polys,cut:polys}};
+ });
+}
 function bowlForPrint(mesh){
  const top=mesh.bounds.max[2],v=mesh.verts.map((n,i)=>i%3===1?-n:i%3===2?top-n:n);
  const bb=mesh.bounds;
@@ -417,7 +458,7 @@ export function exportDualZip(item){
 export function printParts(item){
  const mesh=item.id==='bowl'?bowlForPrint(item.plate):item.plate;
  const p=mesh.bounds;
- const centerPlate=['bowl','dual-side','arch'].includes(item.id);
+ const centerPlate=['bowl','dual-side','arch','fluted'].includes(item.id);
  const y=centerPlate?128-(p.max[1]-p.min[1])/2:42, center=centerPlate?128:118;
  const stock={cleanEngravePreview:item.mode==='engrave',title:item.profile.title+(item.mode==='fused'?'・牌身色':item.mode==='inlay'?'・字槽底件':'・凹刻底件'),mesh,color:item.color,hex:item.bodyTone.hex,
   shift:[center-(p.min[0]+p.max[0])/2,y-p.min[1],-p.min[2]]};
