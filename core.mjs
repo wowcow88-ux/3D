@@ -48,10 +48,10 @@ export async function loadBowlAssets(){
  bowlAssets||=(await import('./bowl-assets.mjs?v=ridge110-engraving-1mm')).default;
 }
 export async function loadDualAssets(){
- dualAssets||=(await import('./dual-assets.mjs?v=dual-engraving-1mm')).default;
+ dualAssets||=(await import('./dual-assets.mjs?v=bowl-bottom-logo-v1')).default;
 }
 export async function loadArchAssets(){
- archAssets||=(await import('./arch-assets.mjs')).default;
+ archAssets||=(await import('./arch-assets.mjs?v=bowl-bottom-logo-v1')).default;
 }
 export async function loadEnglishFont(id){
  if(Object.hasOwn(englishFonts,id)&&!bytes64[englishFonts[id]])supplementalFonts||=(await import('./english-fonts.mjs')).default;
@@ -411,7 +411,7 @@ export function exportDualZip(item){
  const files={};
  for(const s of item.sides)files['Dual_110_Clip_'+(s.key==='left'?'Left':'Right')+'_'+(s.name||'Blank')+'.3mf']=export3mf(s);
  const [left,right]=item.sides;
- files['README.txt']=strToU8('雙石拼接碗 110 mm｜雙座卡扣版・1 mm 凹刻\nL 左座（公扣）'+(left.name||'不刻字')+'｜'+left.bodyTone.name+' '+left.bodyTone.hex+'\nR 右座（母槽）'+(right.name||'不刻字')+'｜'+right.bodyTone.name+' '+right.bodyTone.hex+'\nZIP 只有兩個 3MF 和此說明，兩件各自平底朝下。匯入切片軟體後，請分別選實際耗材；檔案色為顯示參考。沿側面接合，不需磁鐵或額外配件。右座母槽為較鬆版，兩孔直徑名義間隙 0.24 mm。首次請先試裝再強壓，接合鬆緊依耗材及列印公差而異。\n');
+ files['README.txt']=strToU8('雙石拼接碗 110 mm｜雙座卡扣版・1 mm 名字凹刻\n左右座底面均有層物所 LOGO 凹刻。名字留白時仍保留底面 LOGO。\nL 左座（公扣）'+(left.name||'不刻字')+'｜'+left.bodyTone.name+' '+left.bodyTone.hex+'\nR 右座（母槽）'+(right.name||'不刻字')+'｜'+right.bodyTone.name+' '+right.bodyTone.hex+'\nZIP 只有兩個 3MF 和此說明，兩件各自平底朝下。匯入切片軟體後，請分別選實際耗材；檔案色為顯示參考。沿側面接合，不需磁鐵或額外配件。右座母槽為較鬆版，兩孔直徑名義間隙 0.24 mm。首次請先試裝再強壓，接合鬆緊依耗材及列印公差而異。\n');
  return zipSync(files,{level:0});
 }
 export function printParts(item){

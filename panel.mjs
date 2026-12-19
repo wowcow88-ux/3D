@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
-import {loadKernel,loadBowlAssets,loadDualAssets,loadArchAssets,loadEnglishFont,exportDualZip,parseLocalFont,generateProduct,export3mf,printParts,productProfiles,tones,chooseInk} from './core.mjs?v=tag-phone-lower-v2';
+import {loadKernel,loadBowlAssets,loadDualAssets,loadArchAssets,loadEnglishFont,exportDualZip,parseLocalFont,generateProduct,export3mf,printParts,productProfiles,tones,chooseInk} from './core.mjs?v=bowl-bottom-logo-v1';
 export function initStrataPanel({addModels,onClose}){
  const el=id=>document.getElementById(id);
  const dialog=el('strataProductModal'),profile=el('strataProfile'),name=el('strataName'),mode=el('strataMode'),color=el('strataColor'),status=el('strataResult'),prev=el('strataPreview'),note=el('strataNote'),down=el('strataDownload'),add=el('strataAdd');
@@ -29,7 +29,7 @@ export function initStrataPanel({addModels,onClose}){
  const dataPath=polys=>polys.map(p=>p.length?'M'+p.map(c=>c[0].toFixed(4)+','+(-c[1]).toFixed(4)).join(' L')+'Z':'').join(' ');
  const desc=()=>{
   const details=productProfiles[profile.value];
-  note.textContent=details.measures+'｜'+(details.shape==='arch'?'拱門正面凹刻 1 mm；可留白不刻字。碗槽、取碗孔與止滑孔維持原尺寸。':details.shape==='dual'?'左右各自配色、刻字或留白。每側限 12 個英數字元（含空格）或 5 個中文字。左公扣、右母槽（較鬆版），兩座可直接拼合，不必裝磁鐵。':details.shape==='bowl'?'只有文字凹刻；保留兩側膠囊取碗孔。110 mm 版上座四孔採較鬆配合，下座卡榫不改；請下載匹配的 110 mm 下座，不要混用舊版。':details.shape==='portrait'?'保留原版長槽；不包含人像主體。':'保留商品圓角與吊孔。字面及底色依圖示分配。');
+  note.textContent=details.measures+'｜'+(details.shape==='arch'?'正面名字凹刻 1 mm；留白不刻名字，底面仍有層物所 LOGO。碗槽、取碗孔與止滑孔維持原尺寸。':details.shape==='dual'?'左右各自配色、刻字或留白，兩座底面皆保留層物所 LOGO。每側限 12 個英數字元（含空格）或 5 個中文字。左公扣、右母槽（較鬆版），兩座可直接拼合，不必裝磁鐵。':details.shape==='bowl'?'上座名字可留白，保留兩側膠囊取碗孔。110 mm 上座採較鬆配合；請另下載附層物所 LOGO 的匹配下座，下座卡榫不變。':details.shape==='portrait'?'保留原版長槽；不包含人像主體。':'保留商品圓角與吊孔。字面及底色依圖示分配。');
  };
  const key=()=>[profile.value,name.value,phone.value,profile.value==='dual'?nameRight.value:'',mode.value,bodyValue(),profile.value==='dual'?rightValue():'',inkValue(),fontChoice.value,fontRevision].join('\u0000');
  function showSvg(first){

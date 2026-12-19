@@ -458,7 +458,7 @@ window.addEventListener('load',()=>setTimeout(()=>{
    <div id="strataResult" role="status" aria-live="polite" class="strata-result"></div>
   </div>
   <footer class="strata-panel-actions">
-   <a class="pill light" id="strataBowlLower" href="./assets/STRATA_Ridge110_Lower_Vertical_Ribs.3mf" download hidden>下載匹配的 110 mm 下座</a>
+   <a class="pill light" id="strataBowlLower" href="./assets/STRATA_Ridge110_Lower_Vertical_Ribs.3mf?v=bowl-bottom-logo-v1" download hidden>下載匹配的 110 mm 下座（底面 LOGO）</a>
    <button class="pill light" type="button" id="strataAdd" disabled>加入畫布</button>
    <button class="pill primary" type="button" id="strataDownload" disabled><svg class="i small"><use href="#ic-download"/></svg><span id="strataDownloadLabel">下載 3MF</span></button>
   </footer>
@@ -1708,7 +1708,7 @@ const makeStrataPanel=initStrataPanel=>initStrataPanel({addModels(parts){
 let strataPanelPromise;
 async function openStrataProducts(){
  hideMenu();mobileClose();
- if(!strataPanelPromise)strataPanelPromise=import('./panel.mjs?v=tag-phone-lower-v2').then(m=>makeStrataPanel(m.initStrataPanel)).catch(e=>{strataPanelPromise=null;throw e;});
+ if(!strataPanelPromise)strataPanelPromise=import('./panel.mjs?v=bowl-bottom-logo-v1').then(m=>makeStrataPanel(m.initStrataPanel)).catch(e=>{strataPanelPromise=null;throw e;});
  try{(await strataPanelPromise).open();}
  catch(e){notify('無法載入商品客製工具：'+e.message);}
 }
