@@ -66,7 +66,7 @@ export async function loadFlutedAssets(){
  flutedAssets||=(await import('./fluted-assets.mjs?v=fluted-studio-v1')).default;
 }
 export async function loadBathAssets(){
- bathAssets||=(await import('./bath-assets.mjs?v=bath-raised-v1')).default;
+ bathAssets||=(await import('./bath-assets.mjs?v=bath-no-bottom-logo-v3')).default;
 }
 export async function loadEnglishFont(id){
  if(Object.hasOwn(englishFonts,id)&&!bytes64[englishFonts[id]])supplementalFonts||=(await import('./english-fonts.mjs')).default;
