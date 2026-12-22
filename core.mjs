@@ -41,6 +41,7 @@ export function chooseInk(color){
 export const englishFonts=Object.freeze({
  'portrait-english':'strata-serif.ttf','condensed-english':'condensed-english.ttf','mono-english':'mono-english.ttf','hand-english':'hand-english.ttf'
 });
+export const bathFonts=Object.freeze(['product','sans','serif',...Object.keys(englishFonts)]);
 const supportedFont=id=>['product','sans','serif','local'].includes(id)||Object.hasOwn(englishFonts,id);
 let libPromise, fontCache={}, bowlAssets, dualAssets, archAssets, flutedAssets, bathAssets, supplementalFonts;
 const decoded=new Map();
@@ -131,6 +132,12 @@ function getFont(fam){
  }
  return fontCache[fam];
 }
+function bathFontFamily(text,fontId){
+ const cjk=/^\p{Unified_Ideograph}+$/u.test(text);
+ if(!bathFonts.includes(fontId))throw Error('浴室收納架請選擇內建商品字體。');
+ if(cjk&&Object.hasOwn(englishFonts,fontId))throw Error('中文字請選擇商品預設字體、思源黑體或思源宋體。');
+ return fontId==='serif'?'strata-tc-serif':fontId==='sans'||cjk?'strata-tc':englishFonts[fontId]||'strata-serif.ttf';
+}
 function bathName(value){
  const src=String(value??'').normalize('NFC');
  if(/[\p{Cc}\p{Cf}\p{Cs}]/u.test(src))throw Error('請使用單行文字。');
@@ -146,13 +153,13 @@ function bathName(value){
 }
 function sketchFont(profile,text,fontId,customFont){
  const def=profile.shape==='fluted'?'fluted-serif.ttf':['portrait','arch','ears','round','bath'].includes(profile.shape)?'strata-serif.ttf':'strata-sans.ttf';
- const regular=fontId==='local'?customFont:getFont(fontId==='serif'?'strata-tc-serif':fontId==='sans'||(profile.shape==='bath'&&/^\p{Unified_Ideograph}+$/u.test(text))?'strata-tc':englishFonts[fontId]||def);
+ const regular=profile.shape==='bath'?getFont(bathFontFamily(text,fontId)):fontId==='local'?customFont:getFont(fontId==='serif'?'strata-tc-serif':fontId==='sans'||(profile.shape==='bath'&&/^\p{Unified_Ideograph}+$/u.test(text))?'strata-tc':englishFonts[fontId]||def);
  const paths=[],commands=[],missing=new Set();
  let x=0,previous=null;
- const matchStore=['fluted','bath'].includes(profile.shape)&&fontId==='product'&&/^[ -~]+$/.test(text);
+ const matchStore=['fluted','bath'].includes(profile.shape)&&(fontId==='product'||(profile.shape==='bath'&&fontId==='portrait-english'))&&/^[ -~]+$/.test(text);
  for(const ch of text){
   if(ch===' '||ch==='\u00a0'||ch==='\u3000'){x+=matchStore?regular.charToGlyph(' ').advanceWidth*100/regular.unitsPerEm:ch==='\u3000'?100:30;previous=null;continue;}
-  const font=regular.charToGlyphIndex(ch)?regular:getFont('strata-tc');
+  const font=profile.shape==='bath'||regular.charToGlyphIndex(ch)?regular:getFont('strata-tc');
   if(!font.charToGlyphIndex(ch)){missing.add(ch);continue;}
   const g=font.charToGlyph(ch);
   if(matchStore&&previous)x+=regular.getKerningValue(previous,g)*100/regular.unitsPerEm;
@@ -205,8 +212,8 @@ export function generateProduct(lib,{profileId,text='',textRight='',phone='',col
  const name=allowedText(p,text);
  if(p.shape==='bath'){
   if(mode&&mode!=='raised')throw Error('浴室收納架只支援原版同色凸字。');
-  if(fontId!=='product')throw Error('浴室收納架使用原版字體；英文為立座同款，中文為思源黑體。');
-  return generateBath(lib,profileId,p,name,tone(color,p.color));
+  bathFontFamily(name,fontId);
+  return generateBath(lib,profileId,p,name,tone(color,p.color),fontId);
  }
  const mobile=['ears','round'].includes(p.shape)?tagPhone(phone):'';
  mode=mode||(['bowl','arch','fluted'].includes(p.shape)?'engrave':p.shape==='portrait'?'inlay':'fused');
@@ -425,13 +432,13 @@ function generateFluted(lib,profile,name,bodyTone,inkTone,fontId,customFont){
 }
 // Original storefront horizontal raised-name strip (x=-47.5, y=-37.34, floor Z=4).
 // A separate plate remains identical to the chosen original screw/adhesive geometry.
-function generateBath(lib,id,profile,name,bodyTone){
+function generateBath(lib,id,profile,name,bodyTone,fontId){
  return releaseLibrary(lib,keep=>{
   const src=keep(stlSolid(lib,profile.stock));validSolid(src);
   let part=src,polys=[],thin=false;
   const floor=4,proud=profile.raisedHeight;
   if(name){
-   const raw=keep(new lib.CrossSection(sketchFont(profile,name,'product',null),'NonZero'));
+   const raw=keep(new lib.CrossSection(sketchFont(profile,name,fontId,null),'NonZero'));
    const glyph=keep(raw.translate([-47.5,0]));
    if(glyph.isEmpty()||glyph.area()<.1)throw Error('字形太細，無法製作。');
    const support=keep(src.slice(floor-.02));
@@ -450,7 +457,7 @@ function generateBath(lib,id,profile,name,bodyTone){
   const mount=profile.mount?keep(stlSolid(lib,profile.mount)):null;
   if(mount)validSolid(mount);
   const plate=triangulated(part);
-  return {id,profile,name,mode:'raised',color:bodyTone.key,ink:bodyTone.key,bodyTone,inkTone:bodyTone,fontId:'product',depth:proud,
+  return {id,profile,name,mode:'raised',color:bodyTone.key,ink:bodyTone.key,bodyTone,inkTone:bodyTone,fontId,depth:proud,
    plate,mount:mount?triangulated(mount):null,letter:null,assembled:null,
    warnings:thin?['部分筆畫較細，請先確認切片再列印。']:[],
    sketch:{plate:keep(src.slice(floor-.02)).toPolygons(),ink:polys,cut:polys}};

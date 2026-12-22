@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
-import {loadKernel,loadBowlAssets,loadDualAssets,loadArchAssets,loadFlutedAssets,loadBathAssets,loadEnglishFont,exportDualZip,parseLocalFont,generateProduct,export3mf,printParts,productProfiles,tones,flutedTones,bathTones,chooseInk} from './core.mjs?v=bath-raised-v1';
+import {loadKernel,loadBowlAssets,loadDualAssets,loadArchAssets,loadFlutedAssets,loadBathAssets,loadEnglishFont,exportDualZip,parseLocalFont,generateProduct,export3mf,printParts,productProfiles,tones,flutedTones,bathTones,bathFonts,chooseInk} from './core.mjs?v=bath-fonts-v2';
 export function initStrataPanel({addModels,onClose}){
  const el=id=>document.getElementById(id);
  const dialog=el('strataProductModal'),profile=el('strataProfile'),name=el('strataName'),mode=el('strataMode'),color=el('strataColor'),status=el('strataResult'),prev=el('strataPreview'),note=el('strataNote'),down=el('strataDownload'),add=el('strataAdd');
@@ -8,7 +8,7 @@ export function initStrataPanel({addModels,onClose}){
  const nameRight=el('strataDualRight'),colorRight=el('strataDualRightColor'),rightHex=el('strataDualRightHex');
  const dualState={leftChoice:'almond',leftHex:'#d6b990',rightChoice:'green',rightHex:'#6a8268'};
  const inkChoice=el('strataInk'),bodyHex=el('strataBodyHex'),inkHex=el('strataInkHex'),fontChoice=el('strataFontChoice');
- const flutedState={choice:'fluted-olive'},bathState={choice:'bath-oat',name:''};
+ const flutedState={choice:'fluted-olive'},bathState={choice:'bath-oat',name:'',font:'product'};
  const opt=(value,textContent)=>Object.assign(document.createElement('option'),{value,textContent});
  color.append(...Object.keys(tones).map(k=>opt(k,tones[k][0])),opt('custom','自訂色'));
  colorRight.append(...Object.keys(tones).map(k=>opt(k,tones[k][0])),opt('custom','自訂色'));
@@ -17,11 +17,21 @@ export function initStrataPanel({addModels,onClose}){
  const bodyValue=()=>color.value==='custom'?bodyHex.value:color.value;
  const rightValue=()=>colorRight.value==='custom'?rightHex.value:colorRight.value;
  const inkValue=()=>inkChoice.value==='custom'?inkHex.value:inkChoice.value;
+ function updateBathFonts(){
+  const isBath=productProfiles[profile.value]?.shape==='bath';
+  const cjk=isBath&&/\p{Unified_Ideograph}/u.test(name.value);
+  fontChoice.querySelector('optgroup').label=isBath?'英文字體（僅英數）':'英文字體（中文字用思源黑體）';
+  for(const o of fontChoice.options){
+   o.disabled=o.value==='local'?isBath||!customFont:isBath&&(!bathFonts.includes(o.value)||(cjk&&o.value.endsWith('-english')));
+  }
+  if(fontChoice.selectedOptions[0]?.disabled)fontChoice.value='product';
+ }
  function updateSwatches(){
+  updateBathFonts();
   bodyHex.hidden=color.value!=='custom';
   rightHex.hidden=colorRight.value!=='custom';
   if(profile.value==='fluted')flutedState.choice=color.value;
-  if(productProfiles[profile.value]?.shape==='bath')Object.assign(bathState,{choice:color.value,name:name.value});
+  if(productProfiles[profile.value]?.shape==='bath')Object.assign(bathState,{choice:color.value,name:name.value,font:fontChoice.value});
   if(profile.value==='dual')Object.assign(dualState,{leftChoice:color.value,leftHex:bodyHex.value,rightChoice:colorRight.value,rightHex:rightHex.value});
   inkChoice.disabled=['engrave','raised'].includes(mode.value);
   inkHex.hidden=inkChoice.value!=='custom'||inkChoice.disabled;
@@ -32,7 +42,7 @@ export function initStrataPanel({addModels,onClose}){
  const dataPath=polys=>polys.map(p=>p.length?'M'+p.map(c=>c[0].toFixed(4)+','+(-c[1]).toFixed(4)).join(' L')+'Z':'').join(' ');
  const desc=()=>{
   const details=productProfiles[profile.value];
-  note.textContent=details.measures+'｜'+(details.shape==='bath'?'前方同色凸字高 1.2 mm；英數（含字間空格）最多 12 字，或繁體中文字最多 6 字（內建字型有字才可匯出），留白不加字。保留 Ø32 牙刷槽、Ø84 杯槽、膠囊瀝水孔、層物所 LOGO 與原版卡扣；'+(details.mount?'主體與固定板分件、3MF 內各自平放。':'無背板、主體平底朝下。'):details.shape==='fluted'?'正面名字凹刻約 1 mm，留白不刻名字；底面 LOGO 和四個止滑墊凹槽都保留。匯出只含一體成形碗座，不含不鏽鋼內碗。':details.shape==='arch'?'正面名字凹刻 1 mm；留白不刻名字，底面仍有層物所 LOGO。碗槽、取碗孔與止滑孔維持原尺寸。':details.shape==='dual'?'左右各自配色、刻字或留白，兩座底面皆保留層物所 LOGO。每側限 12 個英數字元（含空格）或 5 個中文字。左公扣、右母槽（較鬆版），兩座可直接拼合，不必裝磁鐵。':details.shape==='bowl'?'上座名字可留白，保留兩側膠囊取碗孔。110 mm 上座採較鬆配合；請另下載附層物所 LOGO 的匹配下座，下座卡榫不變。':details.shape==='portrait'?'保留原版長槽；不包含人像主體。':'保留商品圓角與吊孔。字面及底色依圖示分配。');
+  note.textContent=details.measures+'｜'+(details.shape==='bath'?'前方同色凸字高 1.2 mm，可選字體；英數（含字間空格）最多 12 字，或繁體中文字最多 6 字（內建字型有字才可匯出），留白不加字。保留 Ø32 牙刷槽、Ø84 杯槽、膠囊瀝水孔、層物所 LOGO 與原版卡扣；'+(details.mount?'主體與固定板分件、3MF 內各自平放。':'無背板、主體平底朝下。'):details.shape==='fluted'?'正面名字凹刻約 1 mm，留白不刻名字；底面 LOGO 和四個止滑墊凹槽都保留。匯出只含一體成形碗座，不含不鏽鋼內碗。':details.shape==='arch'?'正面名字凹刻 1 mm；留白不刻名字，底面仍有層物所 LOGO。碗槽、取碗孔與止滑孔維持原尺寸。':details.shape==='dual'?'左右各自配色、刻字或留白，兩座底面皆保留層物所 LOGO。每側限 12 個英數字元（含空格）或 5 個中文字。左公扣、右母槽（較鬆版），兩座可直接拼合，不必裝磁鐵。':details.shape==='bowl'?'上座名字可留白，保留兩側膠囊取碗孔。110 mm 上座採較鬆配合；請另下載附層物所 LOGO 的匹配下座，下座卡榫不變。':details.shape==='portrait'?'保留原版長槽；不包含人像主體。':'保留商品圓角與吊孔。字面及底色依圖示分配。');
  };
  const key=()=>[profile.value,name.value,phone.value,profile.value==='dual'?nameRight.value:'',mode.value,bodyValue(),profile.value==='dual'?rightValue():'',inkValue(),fontChoice.value,fontRevision].join('\u0000');
  function showSvg(first){
@@ -191,7 +201,7 @@ export function initStrataPanel({addModels,onClose}){
    const r=generateProduct(lib,ui);
    if(version!==counter||key()!==k)return;
    result=r;last=k;if(r.id==='dual')prev.replaceChildren(showDual());else if(r.profile.shape==='bath')prev.replaceChildren(showBath());else prev.replaceChildren(['bowl','arch','fluted'].includes(r.id)?showBowl():showSvg(true),showSvg(false));
-   status.textContent=(r.profile.shape==='bath'?((r.name?'原版字體同色凸字 1.2 mm。':'前方無字。')+(r.mount?'主體與獨立固定板皆已平放於 3MF。':'主體 3MF 已平底朝下。')):r.id==='fluted'?((r.name?'凹刻約 1 mm，只刻文字輪廓。':'正面無字。')+'保留底部 LOGO，3MF 已平底朝下。'):r.id==='arch'?(r.name?'正面凹刻 1.00 mm，只刻文字輪廓。3MF 已平底朝下。':'無文字，3MF 為原版碗座，平底朝下。'):r.id==='dual'?((r.names.some(Boolean)?'有填寫的碗座凹刻 '+r.depth.toFixed(2)+' mm；':'兩座皆無字；')+'ZIP 內含左座公扣與右座母槽兩個 3MF，保留各自配色。'):r.mode==='fused'?'一個成品、兩個顏色零件。字嵌入 0.60 mm，表面凸出約 0.30 mm。不需膠黏。請用本視窗下載 3MF，保留兩色對位。':r.letter?'字槽深 0.60 mm，單邊間隙 0.20 mm，字面微凸約 0.30 mm。':r.id==='bowl'?((r.name?'凹刻 '+r.depth.toFixed(2)+' mm（名義深度），只刻文字輪廓。':'無文字，匯出原版上座。')+'上座 3MF 已擺成碗口朝下。'):'凹刻深 0.90 mm，單一底件。')+(r.warnings.length?' '+r.warnings.join(' '):'');
+   status.textContent=(r.profile.shape==='bath'?((r.name?'所選字體同色凸字 1.2 mm。':'前方無字。')+(r.mount?'主體與獨立固定板皆已平放於 3MF。':'主體 3MF 已平底朝下。')):r.id==='fluted'?((r.name?'凹刻約 1 mm，只刻文字輪廓。':'正面無字。')+'保留底部 LOGO，3MF 已平底朝下。'):r.id==='arch'?(r.name?'正面凹刻 1.00 mm，只刻文字輪廓。3MF 已平底朝下。':'無文字，3MF 為原版碗座，平底朝下。'):r.id==='dual'?((r.names.some(Boolean)?'有填寫的碗座凹刻 '+r.depth.toFixed(2)+' mm；':'兩座皆無字；')+'ZIP 內含左座公扣與右座母槽兩個 3MF，保留各自配色。'):r.mode==='fused'?'一個成品、兩個顏色零件。字嵌入 0.60 mm，表面凸出約 0.30 mm。不需膠黏。請用本視窗下載 3MF，保留兩色對位。':r.letter?'字槽深 0.60 mm，單邊間隙 0.20 mm，字面微凸約 0.30 mm。':r.id==='bowl'?((r.name?'凹刻 '+r.depth.toFixed(2)+' mm（名義深度），只刻文字輪廓。':'無文字，匯出原版上座。')+'上座 3MF 已擺成碗口朝下。'):'凹刻深 0.90 mm，單一底件。')+(r.warnings.length?' '+r.warnings.join(' '):'');
    status.dataset.error='no';down.disabled=false;
    add.disabled=r.mode==='fused'||r.id==='dual';add.title=r.id==='dual'?'左右座需分開列印，請下載 ZIP。':r.mode==='fused'?'直接下載 3MF 才能保留兩色對位。':'加入畫布';
   }catch(e){
@@ -216,8 +226,8 @@ export function initStrataPanel({addModels,onClose}){
   const raised=mode.querySelector('option[value="raised"]');
   engrave.hidden=engrave.disabled=isBath;raised.hidden=raised.disabled=!isBath;
   mode.disabled=lockedMode;
-  fontChoice.disabled=isBath;
-  if(isBath)fontChoice.value='product';
+  fontChoice.disabled=false;
+  if(isBath)fontChoice.value=bathState.font;
   el('strataFontBox').hidden=isBath;
   el('strataBowlLower').hidden=!isBowl;
   prev.classList.toggle('strata-bowl-preview',isBowl||isArch||isFluted);
@@ -245,6 +255,7 @@ export function initStrataPanel({addModels,onClose}){
   else if(engraveOnly)mode.value='engrave';
   else if(isBase&&['fused','raised'].includes(mode.value))mode.value='inlay';
   else if(mode.value==='raised')mode.value='fused';
+  updateBathFonts();
   name.maxLength=p.n*2;
   name.placeholder=isBath?'留白不加字，例如 Mei 或 娜妮':isDual||isArch||isFluted?'留白不刻字':isBase?'留空：Forever love':'例如 娜妮 ♥、JODO + 7';
  }
@@ -273,7 +284,7 @@ export function initStrataPanel({addModels,onClose}){
  down.onclick=()=>{if(!result||key()!==last)return;
   const p=result,isDual=p.id==='dual',b=new Blob([isDual?exportDualZip(p):export3mf(p)],{type:isDual?'application/zip':'model/3mf'}),u=URL.createObjectURL(b),a=document.createElement('a');
   const kind=p.profile.shape==='bath'?'直紋浴室收納架_190mm_'+(p.id==='bath-adhesive'?'雙面膠壁掛':p.id==='bath-screw'?'螺絲鎖牆':'桌面'):p.id==='fluted'?'直紋飼料碗_110mm':p.id==='arch'?'拱門高碗座_140mm':p.id==='bowl'?'山稜高碗座_110mm_較鬆上座':p.id==='portrait'?'鏤空立座底座':p.id==='ears'?'耳朵款':'圓弧款';
-  a.href=u;a.download=isDual?'雙石拼接碗_110mm_左右卡扣座.zip':kind+'_'+(p.name||'無字').replace(/[<>:\x22/\\|?*]/g,'_')+'_'+(p.profile.shape==='bath'?(p.name?'同色凸字':'無字原版'):p.mode==='fused'?'一體雙色':p.letter?'半嵌分件':'純凹刻')+'.3mf';a.click();
+  a.href=u;a.download=isDual?'雙石拼接碗_110mm_左右卡扣座.zip':kind+'_'+(p.name||'無字').replace(/[<>:\x22/\\|?*]/g,'_')+'_'+(p.profile.shape==='bath'?(p.name?'同色凸字_'+p.fontId:'無字原版'):p.mode==='fused'?'一體雙色':p.letter?'半嵌分件':'純凹刻')+'.3mf';a.click();
   setTimeout(()=>URL.revokeObjectURL(u),5000);
  };
  add.onclick=()=>{if(!result||key()!==last||result.mode==='fused'||result.id==='dual')return;if(addModels(printParts(result)))close();};
